@@ -1,6 +1,6 @@
 import { Establishment } from '../models/commons.model';
 
-const ESTABLISHMENTS_API_URL = 'https://6bj1x5lt4e.execute-api.us-east-2.amazonaws.com/dev-establishment/list';
+const ESTABLISHMENTS_API_URL = 'https://8bnz9a5r1j.execute-api.us-east-2.amazonaws.com/dev-establisment/establisment/list';
 export const fetchAllEstablishments = async (): Promise<Establishment[]> => {
   try {
     const response = await fetch(ESTABLISHMENTS_API_URL, {
