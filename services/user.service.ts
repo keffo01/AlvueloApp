@@ -19,9 +19,13 @@ function extractRawOrdersArray(rawData: any): any[] {
     return rawData;
   }
 
-  // 2. Si viene envuelto en { data: ... }
+  // 2. Si viene envuelto en { body: "..." } o { data: ... }
   const payload =
-    rawData?.data && typeof rawData.data === 'object' ? rawData.data : rawData;
+    typeof rawData?.body === 'string'
+      ? JSON.parse(rawData.body)
+      : rawData?.data && typeof rawData.data === 'object'
+        ? rawData.data
+        : rawData;
 
   if (Array.isArray(payload)) {
     return payload;
@@ -58,7 +62,9 @@ function normalizeOrdersList(rawData: any): any[] {
 export const UserService = {
   // Obtener perfil completo
   getProfile: async (email: string) => {
-    return profileRequest(`/get-profile?email=${email}`, { method: 'GET' });
+    return profileRequest(`/get-profile?email=${encodeURIComponent(email)}`, {
+      method: 'GET',
+    });
   },
 
   // Guardar o Actualizar dirección (Maneja tanto objeto como array)
@@ -101,7 +107,7 @@ export const UserService = {
     }
   },
 
-  // En UserService
+  // Actualizar datos personales
   updatePersonalData: async (payload: {
     email: string;
     phoneNumber: string;
@@ -121,21 +127,37 @@ export const UserService = {
     }
   },
 
-  // Obtener historial de órdenes del usuario autenticado vía profileRequest
-  getMyOrders: async () => {
-    try {
-      const data = await profileRequest('/orders', {
-        method: 'GET',
-      });
-      console.log('Respuesta cruda de GET /orders:', JSON.stringify(data));
-      return normalizeOrdersList(data);
-    } catch (error: any) {
-      console.error('Error en UserService.getMyOrders:', error);
-      throw new Error(
-        error?.response?.data?.message ||
-          error?.message ||
-          'No se pudieron obtener las órdenes.'
-      );
+  // Obtener historial de órdenes del cliente vía orderRequest
+  getMyOrders: async (email: string) => {
+  try {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) {
+      throw new Error('No se encontró el correo de la sesión activa.');
     }
-  },
+
+    const data = await profileRequest(
+      `/orders?email=${encodeURIComponent(cleanEmail)}`,
+      { method: 'GET' }
+    );
+
+    const payload = typeof data?.body === 'string' ? JSON.parse(data.body) : data;
+    const rawList = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload?.orders)
+        ? payload.orders
+        : [];
+
+    return [...rawList]
+      .filter((item) => item && typeof item === 'object')
+      .sort(
+        (a, b) =>
+          new Date(b.createdAt || b.orderData?.createdAt || 0).getTime() -
+          new Date(a.createdAt || a.orderData?.createdAt || 0).getTime()
+      );
+  } catch (error: any) {
+    throw new Error(
+      error?.message || 'No se pudieron obtener las órdenes.'
+    );
+  }
+},
 };

@@ -14,9 +14,12 @@ import {
 } from 'react-native';
 import Colors from '../../constants/colors';
 import Sizes from '../../constants/Sizes';
+import { useAuth } from '../../context/authContext';
 import { UserService } from '../../services/user.service';
 
 const MyOrdersScreen = () => {
+  const { userData } = useAuth() as any;
+
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
@@ -42,27 +45,36 @@ const MyOrdersScreen = () => {
     ]).start();
   }, [fadeAnim, slideAnim]);
 
-  const fetchOrdersFromApi = useCallback(async (isRefresh = false) => {
-    try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
-      setErrorMsg(null);
+  const fetchOrdersFromApi = useCallback(
+    async (isRefresh = false) => {
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
+        setErrorMsg(null);
 
-      const apiOrders = await UserService.getMyOrders();
-      console.log('Órdenes obtenidas del API:', apiOrders);
-      setOrders(apiOrders);
-    } catch (error: any) {
-      setErrorMsg(
-        error?.message || 'Error al cargar el historial de órdenes.'
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+        const email = userData?.email;
+        if (!email) {
+          setOrders([]);
+          setErrorMsg('No se encontró el correo del usuario en la sesión.');
+          return;
+        }
+        
+        const apiOrders = await UserService.getMyOrders(email);
+        setOrders(apiOrders);
+      } catch (error: any) {
+        setErrorMsg(
+          error?.message || 'Error al cargar el historial de órdenes.'
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [userData?.email]
+  );
 
   useEffect(() => {
     fetchOrdersFromApi(false);
@@ -189,7 +201,6 @@ const MyOrdersScreen = () => {
 
     return (
       <View style={styles.orderCard}>
-        {/* Encabezado de la orden */}
         <View style={styles.headerCard}>
           <View style={styles.avatarRing}>
             <Image source={{ uri: headerImageUri }} style={styles.restImage} />
@@ -219,7 +230,6 @@ const MyOrdersScreen = () => {
 
         <View style={styles.divider} />
 
-        {/* Resumen inferior */}
         <View style={styles.detailsRow}>
           <View style={styles.itemsPill}>
             <Ionicons
@@ -240,7 +250,6 @@ const MyOrdersScreen = () => {
           </Text>
         </View>
 
-        {/* Botón expandir / ocultar detalles */}
         <TouchableOpacity
           style={styles.reorderBtn}
           onPress={() => toggleDetails(orderId)}
@@ -256,7 +265,6 @@ const MyOrdersScreen = () => {
           />
         </TouchableOpacity>
 
-        {/* Detalle específico por comercio, producto, envío y entrega */}
         {isExpanded && (
           <View style={styles.expandedContent}>
             <Text style={styles.sectionSubtitle}>
@@ -299,10 +307,7 @@ const MyOrdersScreen = () => {
                     const prodTitle = String(prod.name || '').trim();
 
                     return (
-                      <View
-                        key={prod.id || pIdx}
-                        style={styles.productBlock}
-                      >
+                      <View key={prod.id || pIdx} style={styles.productBlock}>
                         <View style={styles.productRow}>
                           <Text style={styles.productQty}>{qty}x</Text>
                           <View style={styles.productInfoCol}>
@@ -333,7 +338,6 @@ const MyOrdersScreen = () => {
               );
             })}
 
-            {/* Imágenes adjuntas si existen */}
             {imagesList.length > 0 && (
               <View style={styles.imagesSection}>
                 <Text style={styles.imagesTitle}>Fotos adjuntas</Text>
@@ -353,7 +357,6 @@ const MyOrdersScreen = () => {
 
             <View style={styles.dividerSmall} />
 
-            {/* Desglose financiero */}
             <View style={styles.breakdownBox}>
               <View style={styles.breakdownLine}>
                 <Text style={styles.breakdownLabel}>Subtotal productos:</Text>
@@ -377,7 +380,6 @@ const MyOrdersScreen = () => {
 
             <View style={styles.dividerSmall} />
 
-            {/* Dirección y método de pago */}
             <View style={styles.metaDetailRow}>
               <Ionicons
                 name="location-outline"
