@@ -1,92 +1,184 @@
-// app/(drawer)/profile/index.tsx
-
 import { useAuth } from '@/context/authContext';
-import { Stack, useRouter } from 'expo-router'; // 💡 Añadir useRouter para la navegación
-import React from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'; // 💡 Añadir View y Text
-import ProfileOption from '../../components/profile/options'; // 💡 Importar el nuevo componente
-import ProfileHeader from '../../components/profile/profileHeader'; // 💡 Importar el componente del encabezado
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack, useRouter } from 'expo-router';
+import React, { useEffect, useRef } from 'react';
+import {
+  Alert,
+  Animated,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import ProfileOption from '../../components/profile/options';
+import ProfileHeader from '../../components/profile/profileHeader';
 import Colors from '../../constants/colors';
 import Sizes from '../../constants/Sizes';
 
 const ProfileScreen: React.FC = () => {
-  const router = useRouter(); // Inicializar router
+  const router = useRouter();
   const { logout } = useAuth();
 
-  // Simulación de navegación
+  // Animaciones de entrada suaves para dar vida a la vista
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(18)).current;
+
+  useEffect(() => {
+    Animated.parallel([
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 420,
+        useNativeDriver: true,
+      }),
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        tension: 55,
+        friction: 8,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [fadeAnim, slideAnim]);
+
   const handleNavigation = (path: any) => {
-    // Por ahora solo mostrará una alerta, luego lo reemplazas con router.push(path)
-    //alert(`Navegando a: ${path}`); 
-     router.replace(path); // Descomentar cuando tengas las rutas
+    router.push(path);
   };
-  
-  // Lista de opciones para el menú
+
   const ACCOUNT_OPTIONS = [
-    { iconName: 'location-outline', title: 'Mis Direcciones', onPress: () => handleNavigation('/addresses') },
-    { iconName: 'person-outline', title: 'Actualizar Datos Personales', onPress: () => handleNavigation('/personal') },
-    { iconName: 'receipt-outline', title: 'Mis Pedidos', onPress: () => handleNavigation('/orders') },
+    {
+      iconName: 'location-outline',
+      title: 'Mis Direcciones',
+      onPress: () => handleNavigation('/addresses'),
+    },
+    {
+      iconName: 'person-outline',
+      title: 'Actualizar Datos Personales',
+      onPress: () => handleNavigation('/personal'),
+    },
+    {
+      iconName: 'receipt-outline',
+      title: 'Mis Pedidos',
+      onPress: () => handleNavigation('/orders'),
+    },
   ];
 
   const GENERAL_OPTIONS = [
-    { iconName: 'help-circle-outline', title: 'Ayuda y Soporte', onPress: () => handleNavigation('/help') },
-    { iconName: 'document-text-outline', title: 'Términos y Condiciones', onPress: () => handleNavigation('/terms') },
+    {
+      iconName: 'help-circle-outline',
+      title: 'Ayuda y Soporte',
+      onPress: () => handleNavigation('/help'),
+    },
+    {
+      iconName: 'document-text-outline',
+      title: 'Términos y Condiciones',
+      onPress: () => handleNavigation('/terms'),
+    },
   ];
 
   const handleLogout = () => {
-    // 💡 Lógica real: Limpiar el contexto de autenticación, etc.
-    logout();
-    // router.replace('/'); // Redirigir a la pantalla de inicio de sesión o bienvenida
+    Alert.alert(
+      'Cerrar Sesión',
+      '¿Estás seguro de que deseas cerrar la sesión?',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Sí, Cerrar',
+          style: 'destructive',
+          onPress: async () => {
+            await logout();
+            router.replace('/');
+          },
+        },
+      ]
+    );
   };
 
+  const primaryColor = Colors.primary || '#1E88E5';
+
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
       <Stack.Screen
         options={{
           title: 'Mi Perfil',
-          headerStyle: { backgroundColor: '#fff' },
+          headerStyle: { backgroundColor: primaryColor },
+          headerTintColor: '#fff',
+          headerTitleStyle: { fontWeight: '700' },
           headerShadowVisible: false,
         }}
       />
 
-      <ProfileHeader />
+      {/* Franja superior de color de marca para dar profundidad */}
+      <View style={[styles.topAccent, { backgroundColor: primaryColor }]} />
 
-      {/* --- SECCIÓN DE LA CUENTA --- */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Mi Cuenta</Text>
-        {ACCOUNT_OPTIONS.map((option, index) => (
-          <ProfileOption
-            key={option.title}
-            iconName={option.iconName as any} // Se usa 'as any' porque el tipo es complejo
-            title={option.title}
-            onPress={option.onPress}
-            isLast={index === ACCOUNT_OPTIONS.length - 1}
-          />
-        ))}
-      </View>
-
-      {/* --- SECCIÓN GENERAL --- */}
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>General</Text>
-        {GENERAL_OPTIONS.map((option, index) => (
-          <ProfileOption
-            key={option.title}
-            iconName={option.iconName as any}
-            title={option.title}
-            onPress={option.onPress}
-            isLast={index === GENERAL_OPTIONS.length - 1}
-          />
-        ))}
-      </View>
-
-      {/* --- BOTÓN DE CERRAR SESIÓN --- */}
-      <TouchableOpacity 
-        style={styles.logoutButton} 
-        onPress={handleLogout}
-        activeOpacity={0.8}
+      <Animated.View
+        style={[
+          styles.contentWrapper,
+          { opacity: fadeAnim, transform: [{ translateY: slideAnim }] },
+        ]}
       >
-        <Text style={styles.logoutText}>Cerrar Sesión</Text>
-      </TouchableOpacity>
+        {/* Encabezado del usuario con foto, nombre y correo */}
+        <View style={styles.headerCard}>
+          <ProfileHeader />
+        </View>
 
+        {/* --- SECCIÓN DE LA CUENTA --- */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={[styles.sectionDot, { backgroundColor: primaryColor }]} />
+            <Text style={styles.sectionTitle}>Mi Cuenta</Text>
+          </View>
+
+          <View style={styles.cardGroup}>
+            {ACCOUNT_OPTIONS.map((option, index) => (
+              <ProfileOption
+                key={option.title}
+                iconName={option.iconName as any}
+                title={option.title}
+                onPress={option.onPress}
+                isLast={index === ACCOUNT_OPTIONS.length - 1}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* --- SECCIÓN GENERAL --- */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeaderRow}>
+            <View style={[styles.sectionDot, { backgroundColor: primaryColor }]} />
+            <Text style={styles.sectionTitle}>General</Text>
+          </View>
+
+          <View style={styles.cardGroup}>
+            {GENERAL_OPTIONS.map((option, index) => (
+              <ProfileOption
+                key={option.title}
+                iconName={option.iconName as any}
+                title={option.title}
+                onPress={option.onPress}
+                isLast={index === GENERAL_OPTIONS.length - 1}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* --- BOTÓN DE CERRAR SESIÓN --- */}
+        <TouchableOpacity
+          style={styles.logoutButton}
+          onPress={handleLogout}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="log-out-outline"
+            size={20}
+            color={Colors.error || '#D32F2F'}
+          />
+          <Text style={styles.logoutText}>Cerrar Sesión</Text>
+        </TouchableOpacity>
+      </Animated.View>
     </ScrollView>
   );
 };
@@ -94,34 +186,77 @@ const ProfileScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: Colors.background,
+    backgroundColor: Colors.background || '#F4F7FB',
   },
-  // Estilos de las secciones (para crear espacios)
+  scrollContent: {
+    paddingBottom: Sizes.largePadding * 1.5,
+  },
+  topAccent: {
+    height: 92,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
+  contentWrapper: {
+    marginTop: -64,
+    paddingHorizontal: Sizes.padding,
+  },
+  headerCard: {
+    backgroundColor: '#fff',
+    borderRadius: 22,
+    paddingVertical: Sizes.smallPadding,
+    shadowColor: Colors.primary || '#1E88E5',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.09,
+    shadowRadius: 14,
+    elevation: 5,
+  },
   section: {
-    marginTop: Sizes.padding,
+    marginTop: Sizes.largePadding,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginBottom: Sizes.smallPadding,
+    paddingHorizontal: 4,
+  },
+  sectionDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    marginRight: 8,
   },
   sectionTitle: {
     fontSize: Sizes.subtitle,
-    fontWeight: 'bold',
-    color: Colors.lightText,
-    paddingHorizontal: Sizes.padding,
-    paddingVertical: Sizes.smallPadding / 2,
+    fontWeight: '700',
+    color: Colors.lightText || '#64748B',
+    letterSpacing: 0.4,
   },
-  // Estilos del botón de Cerrar Sesión
-  logoutButton: {
+  cardGroup: {
     backgroundColor: '#fff',
-    paddingVertical: Sizes.padding,
+    borderRadius: 20,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  logoutButton: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: Sizes.padding,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: Colors.background,
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#FFF5F5',
+    paddingVertical: Sizes.padding,
+    borderRadius: 16,
+    marginTop: Sizes.largePadding,
+    borderWidth: 1,
+    borderColor: '#FED7D7',
   },
   logoutText: {
     fontSize: Sizes.font,
-    color: Colors.error, // Color rojo para destacar
-    fontWeight: 'bold',
+    color: Colors.error || '#D32F2F',
+    fontWeight: '700',
   },
 });
 

@@ -11,6 +11,50 @@ export interface Address {
   };
 }
 
+function extractRawOrdersArray(rawData: any): any[] {
+  if (!rawData) return [];
+
+  // 1. Si el backend ya devuelve directamente el arreglo de órdenes
+  if (Array.isArray(rawData)) {
+    return rawData;
+  }
+
+  // 2. Si viene envuelto en { data: ... }
+  const payload =
+    rawData?.data && typeof rawData.data === 'object' ? rawData.data : rawData;
+
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+
+  // 3. Si viene en payload.orders como Array
+  if (Array.isArray(payload?.orders)) {
+    return payload.orders;
+  }
+
+  // 4. Si viene en payload.orders como Map/Objeto
+  if (payload?.orders && typeof payload.orders === 'object') {
+    return Object.entries(payload.orders).map(([orderId, order]: [string, any]) => ({
+      orderId: order?.orderId || orderId,
+      ...order,
+    }));
+  }
+
+  return [];
+}
+
+function normalizeOrdersList(rawData: any): any[] {
+  const source = extractRawOrdersArray(rawData);
+
+  return [...source]
+    .filter((item) => item && typeof item === 'object')
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt || b.orderData?.createdAt || 0).getTime() -
+        new Date(a.createdAt || a.orderData?.createdAt || 0).getTime()
+    );
+}
+
 export const UserService = {
   // Obtener perfil completo
   getProfile: async (email: string) => {
@@ -18,7 +62,11 @@ export const UserService = {
   },
 
   // Guardar o Actualizar dirección (Maneja tanto objeto como array)
-  updateAddress: async (email: string, addressData: Address | Address[], hasAddress: boolean = true) => {
+  updateAddress: async (
+    email: string,
+    addressData: Address | Address[],
+    hasAddress: boolean = true
+  ) => {
     return profileRequest('/update-address', {
       method: 'POST',
       body: JSON.stringify({ email, addressData, hasAddress }),
@@ -36,45 +84,58 @@ export const UserService = {
    * @param base64Image Imagen en formato data:image/jpeg;base64,...
    */
   uploadProfilePicture: async (email: string, base64Image: string) => {
+    try {
+      const data = await profileRequest('/upload-profile-pic', {
+        method: 'POST',
+        body: JSON.stringify({ email, image: base64Image }),
+      });
 
-   try {
-    // Si 'apiRequest' es tu función personalizada que ya maneja errores y JSON:
-    const data = await profileRequest('/upload-profile-pic', {
-      method: 'POST',
-      body: JSON.stringify({ email, image: base64Image }),
-    });
+      if (!data || !data.profilePic) {
+        throw new Error('Respuesta inesperada del servidor');
+      }
 
-    console.log("🔥 Respuesta RAW de API Gateway:", data);
-
-    if (!data || !data.profilePic) {
-      throw new Error("Respuesta inesperada del servidor");
+      return data;
+    } catch (error) {
+      console.error('Error en el servicio:', error);
+      throw error;
     }
-    // 'data' ya es el JSON, no hagas data.json()
-    return data; 
-
-  } catch (error) {
-    console.error("Error en el servicio:", error);
-    throw error;
-  }
-
   },
 
   // En UserService
-updatePersonalData: async (payload: { 
-  email: string, 
-  phoneNumber: string, 
-  currentPassword?: string | null, 
-  newPassword?: string | null 
-}) => {
-  try {
-    const data = await profileRequest('/update-personal-data', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    return data;
-  } catch (error: any) {
-    // Si tu apiService lanza el error, lo capturamos aquí
-    throw new Error(error.response?.data?.message || "Error al actualizar datos");
-  }
-},
+  updatePersonalData: async (payload: {
+    email: string;
+    phoneNumber: string;
+    currentPassword?: string | null;
+    newPassword?: string | null;
+  }) => {
+    try {
+      const data = await profileRequest('/update-personal-data', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      return data;
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || 'Error al actualizar datos'
+      );
+    }
+  },
+
+  // Obtener historial de órdenes del usuario autenticado vía profileRequest
+  getMyOrders: async () => {
+    try {
+      const data = await profileRequest('/orders', {
+        method: 'GET',
+      });
+      console.log('Respuesta cruda de GET /orders:', JSON.stringify(data));
+      return normalizeOrdersList(data);
+    } catch (error: any) {
+      console.error('Error en UserService.getMyOrders:', error);
+      throw new Error(
+        error?.response?.data?.message ||
+          error?.message ||
+          'No se pudieron obtener las órdenes.'
+      );
+    }
+  },
 };

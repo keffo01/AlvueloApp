@@ -6,63 +6,69 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert, Image, StyleSheet,
-  Text, TextInput, TouchableOpacity, View
+  Alert,
+  Image,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 
-export default function index() {
+export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  
-  const { setToken } = useAuth();
+
+  const { login } = useAuth();
   const router = useRouter();
 
- const handleLogin = async () => {
-  const payload = { email: email.trim(), password: password };
-  
-  if (!email || !password) {
-    Alert.alert("Error", "Por favor llena todos los campos");
-    return;
-  }
+  const handleLogin = async () => {
+    const cleanEmail = email.trim().toLowerCase();
 
-  setLoading(true);
-  try {
-    const response = await AuthService.login(payload);
-    
-    if (response.statusCode === 200) {
-      // 1. Siempre guarda el token primero
-      await setToken(response.token);
-      
-      // 2. Decide la ruta basándote en isNewUser
-      if (response.isNewUser) {
-        console.log("Redirigiendo a onboarding...");
-        router.replace('/addresses/map');
-      } else {
-        console.log("Redirigiendo al Home...");
-        router.replace('/(drawer)');
-      }
-      
-      // Nota: Usamos return aquí para asegurar que no se ejecute nada más
+    if (!cleanEmail || !password) {
+      Alert.alert('Error', 'Por favor llena todos los campos');
       return;
-    } 
-    
-    // Si llegamos aquí y no es 200, manejar errores de credenciales
-    Alert.alert("Error", response.message || "Credenciales incorrectas");
+    }
 
-  } catch (error) {
-    Alert.alert("Error", "No se pudo conectar al servidor");
-    console.error(error);
-  } finally {
-    setLoading(false);
-  }
-};
+    setLoading(true);
+    try {
+      // Si ya obtienes el expoPushToken en algún helper, pásalo aquí; si no, queda omitido
+      const payload: { email: string; password: string; expoPushToken?: string } = {
+        email: cleanEmail,
+        password,
+      };
+
+      const response = await AuthService.login(payload);
+      const isSuccess = response.statusCode === 200 || Boolean(response.token);
+
+      if (isSuccess && response.token) {
+
+        const newUserFlag = Boolean(response.isNewUser);
+        await login(response.token, newUserFlag);
+
+        if (newUserFlag) {
+          router.replace('/addresses/map');
+        } else {
+          router.replace('/(drawer)');
+        }
+        return;
+      }
+
+      Alert.alert('Error', response.message || 'Credenciales incorrectas');
+    } catch (error: any) {
+      Alert.alert('Error', error?.message || 'No se pudo conectar al servidor');
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
       <Image source={require('../../assets/images/logo.png')} style={styles.logo} />
       <Text style={styles.title}>¡Bienvenido!</Text>
-      
+
       <TextInput
         placeholder="Correo electrónico"
         style={styles.input}
@@ -80,21 +86,25 @@ export default function index() {
         secureTextEntry
       />
 
-      <TouchableOpacity 
-        style={styles.loginButton} 
+      <TouchableOpacity
+        style={styles.loginButton}
         onPress={handleLogin}
         disabled={loading}
       >
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Ingresar</Text>}
+        {loading ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.buttonText}>Ingresar</Text>
+        )}
       </TouchableOpacity>
 
-      {/* 💡 ESTA ES LA PARTE QUE SOLICITASTE */}
       <View style={styles.signupContainer}>
         <Text style={styles.signupText}>¿No tienes una cuenta? </Text>
         <TouchableOpacity onPress={() => router.push('/register')}>
           <Text style={styles.signupLink}>Regístrate</Text>
         </TouchableOpacity>
       </View>
+
       <View style={styles.signupContainer}>
         <Text style={styles.signupText}>Recuperar contraseña </Text>
         <TouchableOpacity onPress={() => router.push('/forgot-password')}>

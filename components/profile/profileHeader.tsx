@@ -12,7 +12,6 @@ function ImagePickerExample() {
   const { userData, updateUserData } = useAuth(); 
   const [image, setImage] = useState<string | null>(userData?.photoProfile || null);
   const [isUploading, setIsUploading] = useState(false);
-  console.log("data inicial del contexto:", userData); // Verifica que el contexto tenga los datos correctos
 
   const pickImage = async () => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
