@@ -41,7 +41,7 @@ export const AuthService = {
    * @param email Correo electrónico del usuario
    */
   forgotPassword: async (email: string): Promise<AuthResponse> => {
-    return authRequest('/forgot-password', {
+    return authRequest('/forgot-pasword', {
       method: 'POST',
       body: JSON.stringify({ email }),
     });
