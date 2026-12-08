@@ -194,7 +194,7 @@ const AddressesScreen: React.FC = () => {
           Alert.alert("¡Éxito!", "Tu dirección ha sido guardada correctamente."); 
 
           setIsFormVisible(false);
-          router.push('/addresses');  
+          router.push('/'); // Redirigir a la pantalla de inicio
       }
     } catch (error) {
       console.error("Error al guardar:", error);

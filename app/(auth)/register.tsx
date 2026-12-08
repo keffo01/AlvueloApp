@@ -28,7 +28,7 @@ export default function RegisterScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const { login } = useAuth();
+  const { login, updateUserData } = useAuth();
   const router = useRouter();
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -54,49 +54,58 @@ export default function RegisterScreen() {
   const buttonColor = colors.secondary || primaryColor;
 
   const handleRegister = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanNickName = nickName.trim();
+    const cleanPhone = phoneNumber.trim();
+
+    if (!cleanEmail || !cleanNickName || !cleanPhone || !password) {
+      return Alert.alert('Error', 'Por favor completa todos los campos.');
+    }
+
     setLoading(true);
     try {
       const payload = {
-        email: email.trim(),
-        nickName: nickName.trim(),
-        phoneNumber: phoneNumber.trim(),
+        email: cleanEmail,
+        nickName: cleanNickName,
+        phoneNumber: cleanPhone,
         password,
       };
 
       const response = await AuthService.register(payload);
-
       console.log('Respuesta del registro:', JSON.stringify(response));
+
       if (response.statusCode == 400) {
-        setLoading(false);
-        return Alert.alert('Error', 'por favor vuelve a intentarlo');
+        return Alert.alert('Error', response.message || 'Por favor vuelve a intentarlo.');
       }
 
       if (response.statusCode == 409) {
-        setLoading(false);
-        return Alert.alert('Warning', 'email registrado');
+        return Alert.alert('Atención', 'Este correo electrónico ya está registrado.');
       }
 
       if (response.statusCode == 500) {
-        setLoading(false);
-        return Alert.alert('Network', 'Error del servidor');
+        return Alert.alert('Servidor', 'Error del servidor. Inténtalo más tarde.');
       }
 
-      if (response.statusCode === 201) {
-        // 💡 IMPORTANTE: Usa login en lugar de setToken
-        // Esto marcará isNewUser como true en el estado global
+      if (response.statusCode === 201 && response.token) {
+        // Guarda el token en SecureStore y marca isNewUser = true en el contexto
         await login(response.token, true);
 
-        // El useEffect de MainNavigation detectará el cambio y
-        // te moverá automáticamente al mapa.
+        // Asegura que email, nombre y teléfono queden disponibles de inmediato en userData
+        updateUserData({
+          email: cleanEmail,
+          name: cleanNickName,
+          phoneNumber: cleanPhone,
+        });
+
         Alert.alert('¡Bienvenido!', 'Por favor, registra tu dirección inicial.');
       } else {
-        setLoading(false);
-        Alert.alert('Error', response.message || 'No se pudo crear la cuenta');
+        Alert.alert('Error', response.message || 'No se pudo crear la cuenta.');
       }
-    } catch (error) {
+    } catch (error: any) {
+      Alert.alert('Error', error?.message || 'No se pudo conectar con el servidor.');
+      console.error('Error en registro:', error);
+    } finally {
       setLoading(false);
-      Alert.alert('Error', 'No se pudo conectar con el servidor.');
-      console.error(error);
     }
   };
 

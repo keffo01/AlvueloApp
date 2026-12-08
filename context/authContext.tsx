@@ -42,85 +42,88 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [isNewUser, setIsNewUser] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Conecta el token actual con profileRequest y orderRequest
+  // Conecta el token actual con profileRequest y orderRequest (con respaldo en SecureStore)
   useEffect(() => {
-    setAuthTokenProvider(() => userToken);
+    setAuthTokenProvider(async () => {
+      if (userToken) return userToken;
+      return await SecureStore.getItemAsync('userToken');
+    });
     return () => {
       setAuthTokenProvider(null);
     };
   }, [userToken]);
 
- const applyDecodedIdentity = useCallback((token: string): DecodedJwt | null => {
-  try {
-    const decoded: any = jwtDecode(token);
+  const applyDecodedIdentity = useCallback((token: string): DecodedJwt | null => {
+    try {
+      const decoded: any = jwtDecode(token);
 
-    if (decoded.exp && decoded.exp * 1000 < Date.now()) {
+      if (decoded.exp && decoded.exp * 1000 < Date.now()) {
+        return null;
+      }
+
+      const email = String(decoded.email || decoded.sub || '').trim().toLowerCase();
+      const resolvedName = decoded.nickName || decoded.name || '';
+
+      setUserData((prev) => ({
+        ...prev,
+        email: email || prev?.email || '',
+        role: decoded.role || prev?.role || 'USER',
+        ...(resolvedName ? { name: resolvedName } : {}),
+      }));
+
+      if (typeof decoded.isNewUser === 'boolean') {
+        setIsNewUser(decoded.isNewUser);
+      }
+
+      return decoded;
+    } catch (error) {
+      console.error('Error al decodificar el JWT:', error);
       return null;
     }
-
-    const email = decoded.email || decoded.sub || '';
-    const resolvedName = decoded.nickName || decoded.name || '';
-
-    setUserData((prev) => ({
-      ...prev,
-      email,
-      role: decoded.role || prev?.role || 'USER',
-      ...(resolvedName ? { name: resolvedName } : {}),
-    }));
-
-    if (typeof decoded.isNewUser === 'boolean') {
-      setIsNewUser(decoded.isNewUser);
-    }
-
-    return decoded;
-  } catch (error) {
-    console.error('Error al decodificar el JWT:', error);
-    return null;
-  }
-}, []);
+  }, []);
 
   // Consulta perfil y foto de perfil en tiempo real desde la API protegida
   const refreshProfile = useCallback(async () => {
-  try {
-    const profileRes = await profileRequest('/get-profile', { method: 'GET' });
+    try {
+      const profileRes = await profileRequest('/get-profile', { method: 'GET' });
 
-    // Ajusta según cómo responda tu Lambda de /get-profile:
-    // ej. { profile: { nickName, phoneNumber, photoProfile } } o { user: { Profile: { ... } } } o directo
-    const raw = profileRes.profile || profileRes.user || profileRes;
-    const nestedProfile = raw.Profile || raw.profile || raw;
+      const raw = profileRes.profile || profileRes.user || profileRes;
+      const nestedProfile = raw.Profile || raw.profile || raw;
 
-    const photoUrl =
-      nestedProfile.photoProfile ||
-      nestedProfile.photoUrl ||
-      raw.photoProfile ||
-      '';
+      const photoUrl =
+        nestedProfile.photoProfile ||
+        nestedProfile.photoUrl ||
+        raw.photoProfile ||
+        '';
 
-    setUserData((prev) => ({
-      email: raw.email || prev?.email || '',
-      role: raw.role || nestedProfile.role || prev?.role || 'USER',
-      name:
-        nestedProfile.nickName ||
-        nestedProfile.name ||
-        raw.nickName ||
-        raw.name ||
-        prev?.name ||
-        '',
-      phoneNumber:
-        nestedProfile.phoneNumber ||
-        raw.phoneNumber ||
-        prev?.phoneNumber ||
-        '',
-      photoProfile: photoUrl ? `${photoUrl}${photoUrl.includes('?') ? '&' : '?'}t=${Date.now()}` : '',
-      addresses: Array.isArray(raw.addresses)
-        ? raw.addresses
-        : Array.isArray(raw.addressData)
-        ? raw.addressData
-        : prev?.addresses || [],
-    }));
-  } catch (error) {
-    console.warn('No se pudo refrescar el perfil desde API:', error);
-  }
-}, []);
+      setUserData((prev) => ({
+        email: String(raw.email || prev?.email || '').trim().toLowerCase(),
+        role: raw.role || nestedProfile.role || prev?.role || 'USER',
+        name:
+          nestedProfile.nickName ||
+          nestedProfile.name ||
+          raw.nickName ||
+          raw.name ||
+          prev?.name ||
+          '',
+        phoneNumber:
+          nestedProfile.phoneNumber ||
+          raw.phoneNumber ||
+          prev?.phoneNumber ||
+          '',
+        photoProfile: photoUrl
+          ? `${photoUrl}${photoUrl.includes('?') ? '&' : '?'}t=${Date.now()}`
+          : '',
+        addresses: Array.isArray(raw.addresses)
+          ? raw.addresses
+          : Array.isArray(raw.addressData)
+            ? raw.addressData
+            : prev?.addresses || [],
+      }));
+    } catch (error) {
+      console.warn('No se pudo refrescar el perfil desde API:', error);
+    }
+  }, []);
 
   useEffect(() => {
     const loadSession = async () => {
@@ -131,7 +134,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           if (decoded) {
             setUserToken(storedToken);
           } else {
-            // Token expirado o inválido: limpiar sesión
             await SecureStore.deleteItemAsync('userToken');
             setUserToken(null);
             setUserData(null);
@@ -154,18 +156,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [userToken, isLoading, refreshProfile]);
 
-  const setToken = useCallback(async (token: string) => {
-    await SecureStore.setItemAsync('userToken', String(token));
-    setUserToken(token);
-    applyDecodedIdentity(token);
-  }, [applyDecodedIdentity]);
+  const setToken = useCallback(
+    async (token: string) => {
+      await SecureStore.setItemAsync('userToken', String(token));
+      setUserToken(token);
+      applyDecodedIdentity(token);
+    },
+    [applyDecodedIdentity]
+  );
 
-  const login = useCallback(async (token: string, isNew: boolean) => {
-    await SecureStore.setItemAsync('userToken', String(token));
-    setUserToken(token);
-    applyDecodedIdentity(token);
-    setIsNewUser(Boolean(isNew));
-  }, [applyDecodedIdentity]);
+  const login = useCallback(
+    async (token: string, isNew: boolean) => {
+      await SecureStore.setItemAsync('userToken', String(token));
+      setUserToken(token);
+      applyDecodedIdentity(token);
+      setIsNewUser(Boolean(isNew));
+    },
+    [applyDecodedIdentity]
+  );
 
   const logout = useCallback(async () => {
     await SecureStore.deleteItemAsync('userToken');
@@ -175,7 +183,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, []);
 
   const updateUserData = useCallback((newData: Partial<UserData>) => {
-    setUserData((prev) => (prev ? { ...prev, ...newData } : null));
+    setUserData((prev) => (prev ? { ...prev, ...newData } : { email: '', ...newData }));
   }, []);
 
   const completeOnboarding = useCallback(() => {
