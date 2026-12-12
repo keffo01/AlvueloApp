@@ -28,7 +28,6 @@ const FeaturedEstablishments = () => {
       </View>
     );
   }
-
   if (establishments.length === 0) return null;
 
   return (

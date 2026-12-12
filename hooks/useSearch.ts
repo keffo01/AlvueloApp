@@ -1,45 +1,69 @@
+// hooks/useSearch.ts
 import { useEffect, useState } from 'react';
 
-const API_URL = 'https://8wv88dklpe.execute-api.us-east-2.amazonaws.com/dev-search/search'; // 👈 Reemplaza esto
+const API_URL = 'https://8wv88dklpe.execute-api.us-east-2.amazonaws.com/dev-search/search';
 
 export const useSearch = (searchText: string) => {
-  const [results, setResults] = useState({ establishments: [], products: [] });
+  const [results, setResults] = useState<{ establishments: any[]; products: any[] }>({
+    establishments: [],
+    products: [],
+  });
   const [popularTags, setPopularTags] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Efecto 1: Cargar tags dinámicos al abrir la pantalla
   useEffect(() => {
+    let active = true;
+
     fetch(API_URL)
-      .then(res => res.json())
-      .then(data => setPopularTags(data.popularTags || []))
-      .catch(console.error);
+      .then((res) => res.json())
+      .then((data) => {
+        if (active) {
+          setPopularTags(Array.isArray(data?.popularTags) ? data.popularTags : []);
+        }
+      })
+      .catch((err) => console.error('Error cargando popularTags:', err));
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Efecto 2: Buscar con "Debounce" (espera 500ms antes de buscar)
+  // Efecto 2: Buscar con debounce de 500ms
   useEffect(() => {
-    if (searchText.length < 3) {
+    const query = searchText.trim();
+
+    if (query.length < 3) {
       setResults({ establishments: [], products: [] });
       setLoading(false);
       return;
     }
 
+    let active = true;
     setLoading(true);
-    
+
     const timeoutId = setTimeout(() => {
-      fetch(`${API_URL}?q=${encodeURIComponent(searchText)}`)
-        .then(res => res.json())
-        .then(data => {
-          setResults({ 
-            establishments: data.establishments || [], 
-            products: data.products || [] 
+      fetch(`${API_URL}?q=${encodeURIComponent(query)}`)
+        .then((res) => res.json())
+        .then((data) => {
+          if (!active) return;
+          setResults({
+            establishments: Array.isArray(data?.establishments) ? data.establishments : [],
+            products: Array.isArray(data?.products) ? data.products : [],
           });
         })
-        .catch(console.error)
-        .finally(() => setLoading(false));
-    }, 500); // 500 milisegundos de espera
+        .catch((err) => {
+          if (active) console.error('Error en búsqueda:', err);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 500);
 
-    // Si el usuario sigue tecleando, cancelamos el timer anterior
-    return () => clearTimeout(timeoutId);
+    return () => {
+      active = false;
+      clearTimeout(timeoutId);
+    };
   }, [searchText]);
 
   return { ...results, popularTags, loading };

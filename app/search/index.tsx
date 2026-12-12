@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -10,24 +10,169 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  View
+  View,
 } from 'react-native';
 
 import Colors from '../../constants/colors';
 import Sizes from '../../constants/Sizes';
+import { useSearch } from '../../hooks/useSearch';
 import SearchResultEstablishment from './SearchResultEstablishment';
 import SearchResultProductCard from './SearchResultProductCard';
 
-// Importamos el nuevo Hook
-import { useSearch } from '../../hooks/useSearch';
+function resolveImageUrl(item: any, candidates: string[]): string {
+  for (const key of candidates) {
+    const val = item?.[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
+function parseMinutes(timeStr?: string): number | null {
+  if (!timeStr || typeof timeStr !== 'string') return null;
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+function isWithinActiveSchedule(item: any, establishment?: any): boolean {
+  // Flags explícitos de disponibilidad
+  if (item?.isAvailable === false || item?.available === false || item?.isActive === false) {
+    return false;
+  }
+  if (establishment?.isOpen === false || establishment?.isActive === false) {
+    return false;
+  }
+
+  const now = new Date();
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+
+  // Soporta horarios en producto o en comercio (ej. openTime: "08:00", closeTime: "21:00")
+  const openRaw =
+    item?.openTime ??
+    item?.startTime ??
+    establishment?.openTime ??
+    establishment?.openingTime;
+  const closeRaw =
+    item?.closeTime ??
+    item?.endTime ??
+    establishment?.closeTime ??
+    establishment?.closingTime;
+
+  const openMins = parseMinutes(openRaw);
+  const closeMins = parseMinutes(closeRaw);
+
+  if (openMins !== null && closeMins !== null) {
+    // Horario que cruza medianoche (ej. 18:00 a 02:00)
+    if (closeMins < openMins) {
+      return currentMinutes >= openMins || currentMinutes <= closeMins;
+    }
+    return currentMinutes >= openMins && currentMinutes <= closeMins;
+  }
+
+  return true;
+}
 
 const SearchScreen: React.FC = () => {
   const router = useRouter();
   const [searchText, setSearchText] = useState('');
-  
+  const [onlyOpenNow, setOnlyOpenNow] = useState(true);
 
-  // 💡 Consumimos la API y los Tags dinámicos
   const { establishments, products, popularTags, loading } = useSearch(searchText);
+
+  const establishmentMap = useMemo(() => {
+    const map = new Map<string, any>();
+    (establishments || []).forEach((est: any) => {
+      const id = est?.id || est?.establishmentId;
+      if (id) map.set(String(id), est);
+      if (est?.name) map.set(String(est.name).toLowerCase(), est);
+    });
+    return map;
+  }, [establishments]);
+
+  const normalizedEstablishments = useMemo(() => {
+    return (establishments || []).map((e: any, idx: number) => {
+      const logoUrl = resolveImageUrl(e, [
+        'logoUrl',
+        'logo',
+        'imageUri',
+        'imageUrl',
+        'image',
+        'photoProfile',
+        'bannerUrl',
+      ]);
+      const isOpen = isWithinActiveSchedule(e);
+      return {
+        ...e,
+        id: e?.id || e?.establishmentId || `est-${idx}`,
+        logoUrl,
+        imageUri: e?.imageUri || logoUrl,
+        isOpen,
+      };
+    });
+  }, [establishments]);
+
+  const adaptedProducts = useMemo(() => {
+    return (products || [])
+      .map((p: any, idx: number) => {
+        const linkedEst =
+          p?.establishment ||
+          establishmentMap.get(String(p?.establishmentId || '')) ||
+          establishmentMap.get(String(p?.establishmentName || '').toLowerCase()) ||
+          {};
+
+        const activeNow = isWithinActiveSchedule(p, linkedEst);
+        if (onlyOpenNow && !activeNow) {
+          return null;
+        }
+
+        const productImage = resolveImageUrl(p, [
+          'imageUri',
+          'imageUrl',
+          'image',
+          'photoUrl',
+          'thumbnail',
+        ]);
+
+        const estLogo = resolveImageUrl(linkedEst, [
+          'logoUrl',
+          'logo',
+          'imageUri',
+          'imageUrl',
+          'image',
+        ]);
+
+        const stableId = String(p?.productId || p?.id || `prod-${idx}`);
+
+        return {
+          ...p,
+          productId: stableId,
+          id: stableId,
+          name: p?.name || '',
+          price: Number(p?.price || 0),
+          establishmentName: p?.establishmentName || linkedEst?.name || '',
+          description: p?.description || '',
+          imageUri: productImage,
+          imageUrl: productImage,
+          isAvailableNow: activeNow,
+          category: typeof p?.category === 'string' ? p.category : 'Combo',
+          options: Array.isArray(p?.options) ? p.options : [],
+          establishment: {
+            id: linkedEst?.id || p?.establishmentId || '',
+            name: p?.establishmentName || linkedEst?.name || '',
+            logoUrl: estLogo,
+            deliveryCost: Number(linkedEst?.deliveryCost ?? p?.establishment?.deliveryCost ?? 0),
+          },
+        };
+      })
+      .filter(Boolean);
+  }, [products, establishmentMap, onlyOpenNow]);
+
+  const hasQuery = searchText.trim().length >= 3;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -42,8 +187,13 @@ const SearchScreen: React.FC = () => {
         )}
 
         <View style={styles.searchInputContainer}>
-          <Ionicons name="search" size={20} color={Colors.lightText} style={styles.searchIcon} />
-          
+          <Ionicons
+            name="search"
+            size={20}
+            color={Colors.lightText}
+            style={styles.searchIcon}
+          />
+
           <TextInput
             style={styles.textInput}
             placeholder="Busca locales, platos o categorías..."
@@ -51,158 +201,212 @@ const SearchScreen: React.FC = () => {
             value={searchText}
             onChangeText={setSearchText}
             autoCapitalize="none"
-            autoFocus={true} 
+            autoFocus={true}
             returnKeyType="search"
             selectionColor={Colors.primary}
           />
-          
+
           {searchText.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchText('')} style={styles.clearButton}>
+            <TouchableOpacity
+              onPress={() => setSearchText('')}
+              style={styles.clearButton}
+            >
               <Ionicons name="close-circle" size={20} color={Colors.lightText} />
             </TouchableOpacity>
           )}
         </View>
       </View>
 
-      <ScrollView 
+      {/* BARRA DE FILTRO DE HORARIO ACTIVO */}
+      {hasQuery && (
+        <View style={styles.filterBar}>
+          <TouchableOpacity
+            style={[styles.filterPill, onlyOpenNow && styles.filterPillActive]}
+            onPress={() => setOnlyOpenNow((prev) => !prev)}
+            activeOpacity={0.8}
+          >
+            <Ionicons
+              name={onlyOpenNow ? 'time' : 'time-outline'}
+              size={15}
+              color={onlyOpenNow ? '#FFFFFF' : Colors.text}
+            />
+            <Text
+              style={[
+                styles.filterPillText,
+                onlyOpenNow && styles.filterPillTextActive,
+              ]}
+            >
+              {onlyOpenNow ? 'En horario activo' : 'Todos los horarios'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled" 
+        keyboardShouldPersistTaps="handled"
       >
-        {/* ESTADO 1: Cargando */}
-        {loading && searchText.length >= 3 ? (
-            <ActivityIndicator size="large" color={Colors.primary} style={{ marginTop: 40 }} />
-        ) : 
-        
-        /* ESTADO 2: Sin búsqueda (Tags dinámicos) */
-        searchText.length < 3 ? (
-            <View style={styles.recentContainer}>
-              <Text style={styles.sectionTitleModern}>Búsquedas populares</Text>
-              <View style={styles.chipsContainer}>
-                {popularTags.map((item, index) => (
-                  <TouchableOpacity 
-                    key={index} 
-                    style={styles.chip}
-                    onPress={() => setSearchText(item)} 
-                  >
-                    <Ionicons name="trending-up-outline" size={16} color={Colors.lightText} />
-                    <Text style={styles.chipText}>{item}</Text>
-                  </TouchableOpacity>
-                ))}
+        {loading && hasQuery ? (
+          <ActivityIndicator
+            size="large"
+            color={Colors.primary}
+            style={{ marginTop: 40 }}
+          />
+        ) : !hasQuery ? (
+          <View style={styles.recentContainer}>
+            <Text style={styles.sectionTitleModern}>Búsquedas populares</Text>
+            <View style={styles.chipsContainer}>
+              {(popularTags || []).map((item: string, index: number) => (
+                <TouchableOpacity
+                  key={`${item}-${index}`}
+                  style={styles.chip}
+                  onPress={() => setSearchText(item)}
+                  activeOpacity={0.75}
+                >
+                  <Ionicons
+                    name="trending-up-outline"
+                    size={16}
+                    color={Colors.primary}
+                  />
+                  <Text style={styles.chipText}>{item}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Locales</Text>
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>
+                  {normalizedEstablishments.length}
+                </Text>
               </View>
             </View>
-        ) : (
-            /* ESTADO 3: Resultados de la API */
-            <>
-                <Text style={styles.sectionTitle}>Locales ({establishments.length})</Text>
-                {establishments.length > 0 ? (
-                    establishments.map((e: any) => (
-                        <SearchResultEstablishment key={e.id} establishment={e} />
-                    ))
-                ) : (
-                    <Text style={styles.noResultsText}>No se encontraron locales.</Text>
-                )}
 
-                <View style={styles.sectionDivider} />
+            {normalizedEstablishments.length > 0 ? (
+              normalizedEstablishments.map((e: any) => (
+                <SearchResultEstablishment key={e.id} establishment={e} />
+              ))
+            ) : (
+              <Text style={styles.noResultsText}>No se encontraron locales.</Text>
+            )}
 
-                <Text style={styles.sectionTitle}>Platos/Productos ({products.length})</Text>
-{products.length > 0 ? (
-    products.map((p: any) => {
-      console.log("Producto crudo de la API de búsqueda:", p); // Debug: Ver qué datos llegan
-        // 💡 Construimos el objeto adaptado con un escudo contra valores undefined
-        const adaptedProduct = {
-            productId: p.productId || p.id || Math.random().toString(),
-            name: p.name || '',
-            price: Number(p.price || 0),
-            establishmentName: p.establishmentName || '',
-            description: p.description || '',
-            imageUri: p.imageUri || '',
-            category: (typeof p.category === 'string' ? p.category : "Combo") as any,
-            options: p.options || [], // Si no hay opciones, le damos un objeto vacío para evitar errores 
-            establishment: {
-                id: p.establishment?.id || '',
-                // 💡 SALVAVIDAS: Si la API de búsqueda no envía el costo, le ponemos 0 temporalmente para que no rompa el .toFixed del carrito
-                deliveryCost: Number(p.establishment?.deliveryCost || 0), 
-                name: p.establishmentName || ''
-            }
-        };
+            <View style={styles.sectionDivider} />
 
-        return (
-            <TouchableOpacity 
-              key={p.productId || p.id} 
-              // 💡 CORRECCIÓN CLAVE: Pasamos 'adaptedProduct' con su 'id' y 'deliveryCost' estables, NO el 'p' en bruto
-              activeOpacity={0.8}
-            >
-              <SearchResultProductCard product={adaptedProduct} />
-            </TouchableOpacity>
-        );
-    })
-) : (
-    <Text style={styles.noResultsText}>No se encontraron productos.</Text>
-)}
-            </>
+            <View style={styles.sectionHeaderRow}>
+              <Text style={styles.sectionTitle}>Platos / Productos</Text>
+              <View style={styles.countBadge}>
+                <Text style={styles.countBadgeText}>{adaptedProducts.length}</Text>
+              </View>
+            </View>
+
+            {adaptedProducts.length > 0 ? (
+              adaptedProducts.map((p: any) => (
+                <SearchResultProductCard key={p.productId} product={p} />
+              ))
+            ) : (
+              <Text style={styles.noResultsText}>
+                {onlyOpenNow
+                  ? 'No hay productos disponibles en este horario.'
+                  : 'No se encontraron productos.'}
+              </Text>
+            )}
+          </>
         )}
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-// ... Mantén tus mismos styles de StyleSheet aquí abajo ...
-
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: '#ffffff',
-    paddingTop: Platform.OS === 'android' ? 40 : 0, 
+    backgroundColor: '#FFFFFF',
+    paddingTop: Platform.OS === 'android' ? 32 : 0,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Sizes.padding,
     paddingTop: 10,
-    paddingBottom: 15,
+    paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6', 
+    borderBottomColor: '#F3F4F6',
   },
   backButton: {
-    marginRight: 12,
-    padding: 4,
+    marginRight: 10,
+    padding: 6,
+    borderRadius: 10,
+    backgroundColor: '#F9FAFB',
   },
   searchInputContainer: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#F3F4F6', 
-    borderRadius: 12, 
+    backgroundColor: '#F3F4F6',
+    borderRadius: 14,
     paddingHorizontal: 12,
-    height: 46, 
+    height: 46,
   },
   searchIcon: {
     marginRight: 8,
   },
   textInput: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     color: Colors.text,
-    height: '100%', 
-    paddingVertical: 0, 
+    height: '100%',
+    paddingVertical: 0,
   },
   clearButton: {
     padding: 4,
+  },
+  filterBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: Sizes.padding,
+    paddingVertical: 8,
+    backgroundColor: '#FAFAFA',
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  filterPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  filterPillActive: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  filterPillText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.text,
+  },
+  filterPillTextActive: {
+    color: '#FFFFFF',
   },
   scrollContent: {
     padding: Sizes.padding,
     paddingBottom: 40,
   },
-  
   recentContainer: {
-    marginTop: 10,
+    marginTop: 8,
   },
   sectionTitleModern: {
     fontSize: 16,
     fontWeight: '700',
     color: Colors.text,
-    marginBottom: 15,
+    marginBottom: 14,
   },
   chipsContainer: {
     flexDirection: 'row',
@@ -212,7 +416,7 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
+    backgroundColor: '#F9FAFB',
     borderWidth: 1,
     borderColor: '#E5E7EB',
     paddingVertical: 8,
@@ -221,16 +425,32 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 14,
+    fontWeight: '500',
     color: Colors.text,
     marginLeft: 6,
   },
-
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: Sizes.smallPadding,
+    marginBottom: 10,
+  },
   sectionTitle: {
     fontSize: Sizes.subtitle,
-    fontWeight: 'bold',
+    fontWeight: '700',
     color: Colors.text,
-    marginTop: Sizes.smallPadding,
-    marginBottom: Sizes.smallPadding,
+  },
+  countBadge: {
+    backgroundColor: '#F3F4F6',
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+  },
+  countBadgeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: Colors.lightText,
   },
   sectionDivider: {
     height: 1,
@@ -242,7 +462,7 @@ const styles = StyleSheet.create({
     color: Colors.lightText,
     marginBottom: Sizes.padding,
     fontStyle: 'italic',
-  }
+  },
 });
 
 export default SearchScreen;
