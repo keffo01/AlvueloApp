@@ -5,8 +5,8 @@ const tintColorDark = '#fff';      // Blanco para elementos activos en modo oscu
 
 export default {
   // Colores principales de la marca
-  primary: '#1897d6ff',   // Morado oscuro (usado en Splash Screen, botones principales)
-  secondary: '#03DAC6', // Turquesa (para acentos, notificaciones)
+  secondary: '#1897d6ff',   // Morado oscuro (usado en Splash Screen, botones principales)
+  primary: '#1E88E5', // Turquesa (para acentos, notificaciones)
   white : '#FFFFFF',
   grey : '#6c757d',
   lightGrey : '#f8f9fa',

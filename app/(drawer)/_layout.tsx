@@ -4,42 +4,52 @@ import CartIcon from '@/components/CartIcon';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Drawer } from 'expo-router/drawer';
 import React from 'react';
-import CustomDrawerContent from '../../components/navigation/CustomDrawerContent'; // 💡 Asegúrate que la ruta sea correcta
-import Colors from '../../constants/colors'; // 💡 Importamos las constantes
-
-// NOTA: Para que el botón de cerrar sesión funcione, 
-// todas las rutas que se usen en el drawer (index, profile, etc.) deben tener un archivo .tsx en esta carpeta.
+import CustomDrawerContent from '../../components/navigation/CustomDrawerContent';
+import Colors from '../../constants/colors';
 
 export default function DrawerLayout() {
+  const primaryColor = Colors.primary || '#1E88E5';
+
   return (
     <Drawer
-      // 💡 Integra tu componente de contenido personalizado
       drawerContent={(props) => <CustomDrawerContent {...props} />}
       screenOptions={{
-        drawerActiveTintColor: Colors.primary,
-        drawerLabelStyle: { marginLeft: 5 }, // Ajuste visual
-        headerShown: true, // Mostrar el header con el botón de menú
+        drawerActiveTintColor: primaryColor,
+        drawerLabelStyle: { marginLeft: 5 },
+        headerShown: true,
+        headerStyle: {
+          backgroundColor: primaryColor,
+        },
+        headerTintColor: '#FFFFFF',
+        headerTitleStyle: {
+          fontWeight: '700',
+          color: '#FFFFFF',
+        },
+        headerShadowVisible: false,
+        headerRightContainerStyle: {
+          paddingRight: 12,
+        },
       }}
     >
       <Drawer.Screen
-        name="index" // Corresponde a app/(drawer)/index.tsx (Tu HomeScreen)
+        name="index"
         options={{
-          title: 'Inicio', // Título que se muestra en el header y en el Drawer
+          title: 'Inicio',
           drawerIcon: ({ color, size }) => (
             <Ionicons name="home-outline" color={color} size={size} />
           ),
-          headerRight: () => <CartIcon />, 
+          headerRight: () => <CartIcon />,
         }}
       />
-      
+
       <Drawer.Screen
-        name="Profile" // Corresponde a app/(drawer)/profile.tsx
+        name="Profile"
         options={{
           title: 'Mi Perfil',
           drawerIcon: ({ color, size }) => (
             <Ionicons name="person-outline" color={color} size={size} />
           ),
-           headerRight: () => <CartIcon />, 
+          headerRight: () => <CartIcon />,
         }}
       />
     </Drawer>
