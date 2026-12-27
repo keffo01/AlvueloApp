@@ -106,7 +106,9 @@ const SearchResultProductCard: React.FC<SearchResultProductCardProps> = ({
           onClose={handleCloseModal}
           deliveryCost={Number(product?.establishment?.deliveryCost || 0)}
           establishmentId={product?.establishment?.id || ''} 
-          visible={false}        />
+          establishmentName={product?.establishment?.name || product?.establishmentName}
+          visible={false}
+        />
       </Modal>
     </>
   );

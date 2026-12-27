@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Stack } from 'expo-router';
+import { Stack, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AppState,
   ActivityIndicator,
   Animated,
   FlatList,
@@ -25,6 +26,7 @@ const MyOrdersScreen = () => {
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const fetchInProgress = useRef(false);
 
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(16)).current;
@@ -46,11 +48,14 @@ const MyOrdersScreen = () => {
   }, [fadeAnim, slideAnim]);
 
   const fetchOrdersFromApi = useCallback(
-    async (isRefresh = false) => {
+    async (isRefresh = false, silent = false) => {
+      if (fetchInProgress.current) return;
+
+      fetchInProgress.current = true;
       try {
         if (isRefresh) {
           setRefreshing(true);
-        } else {
+        } else if (!silent) {
           setLoading(true);
         }
         setErrorMsg(null);
@@ -69,16 +74,39 @@ const MyOrdersScreen = () => {
           error?.message || 'Error al cargar el historial de órdenes.'
         );
       } finally {
-        setLoading(false);
-        setRefreshing(false);
+        fetchInProgress.current = false;
+        if (!silent) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
     },
     [userData?.email]
   );
 
-  useEffect(() => {
-    fetchOrdersFromApi(false);
-  }, [fetchOrdersFromApi]);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchOrdersFromApi();
+
+      const interval = setInterval(() => {
+        void fetchOrdersFromApi(false, true);
+      }, 15000);
+
+      const appStateSubscription = AppState.addEventListener(
+        'change',
+        (state) => {
+          if (state === 'active') {
+            void fetchOrdersFromApi(false, true);
+          }
+        }
+      );
+
+      return () => {
+        clearInterval(interval);
+        appStateSubscription.remove();
+      };
+    }, [fetchOrdersFromApi])
+  );
 
   const primaryColor = Colors.primary || '#1E88E5';
 
@@ -86,7 +114,12 @@ const MyOrdersScreen = () => {
     switch (status?.toLowerCase()) {
       case 'inicio':
       case 'pendiente':
+      case 'pendiente_pago':
+      case 'pendiente_comercio':
         return { bg: '#FFF8E1', text: '#D97706', dot: '#F59E0B' };
+      case 'pagado':
+      case 'aceptado':
+      case 'aceptada':
       case 'proceso':
       case 'preparando':
         return { bg: '#E0F2FE', text: '#0284C7', dot: '#0EA5E9' };

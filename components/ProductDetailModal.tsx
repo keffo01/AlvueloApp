@@ -64,11 +64,12 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   const handleAddToCart = () => {
     const finalEstablishmentId = establishmentId || product.establishment?.id || product.establishmentId || 'com_default';
-    let finalEstablishmentName = establishmentName || product.establishment?.name || product.establishmentName;
-
-    if (!finalEstablishmentName || finalEstablishmentName === 'Establecimiento') {
-      finalEstablishmentName = finalEstablishmentId === 'com_r8f2e9b1' ? 'Comedor Central' : 'Comercio Local';
-    }
+    const finalEstablishmentName =
+      establishmentName?.trim() ||
+      product.establishment?.name?.trim() ||
+      product.establishmentName?.trim() ||
+      product.restaurantName?.trim() ||
+      'Establecimiento';
 
     const finalDeliveryCost = Number(deliveryCost ?? product.establishment?.deliveryCost ?? 1.50);
 

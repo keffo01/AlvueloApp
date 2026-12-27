@@ -3,12 +3,13 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useRouter } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppState,
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -35,11 +36,150 @@ const CheckoutScreen: React.FC = () => {
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState<{
+    orderId: string;
+    url?: string;
+  } | null>(null);
+  const [isCheckingPayment, setIsCheckingPayment] = useState(false);
+  const [paymentStatusMessage, setPaymentStatusMessage] = useState<string | null>(null);
+  const paymentCheckInProgress = useRef(false);
 
   // Pagos
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | null>(null);
 
   const total = useMemo(() => subtotal + totalDeliveryCost, [subtotal, totalDeliveryCost]);
+
+  const checkPendingPayment = useCallback(async (silent = false) => {
+    const orderId = pendingPayment?.orderId;
+    const email = userData?.email;
+
+    if (!orderId || !email || paymentCheckInProgress.current) return;
+
+    paymentCheckInProgress.current = true;
+    if (!silent) {
+      setIsCheckingPayment(true);
+      setPaymentStatusMessage(null);
+    }
+
+    try {
+      const orders = await UserService.getMyOrders(email);
+      const serverOrder =
+        orders.find(
+          (order: any) => String(order.orderId || "") === orderId
+        ) ||
+        orders.find(
+          (order: any) => String(order.parentOrderId || "") === orderId
+        );
+
+      if (!serverOrder) {
+        setPaymentStatusMessage(
+          "Aún no encontramos el pedido en el historial. Intenta actualizar de nuevo."
+        );
+        return;
+      }
+
+      const orderStatus = String(
+        serverOrder.orderStatus || serverOrder.status || ""
+      ).toLowerCase();
+      const paymentStatus = String(serverOrder.paymentStatus || "").toLowerCase();
+      const confirmedOrderStatuses = new Set([
+        "pagado",
+        "inicio",
+        "pendiente_comercio",
+        "aceptado",
+        "aceptada",
+        "proceso",
+        "preparando",
+        "en camino",
+        "entregado",
+        "entregada",
+      ]);
+      const isConfirmed =
+        paymentStatus === "pagado" ||
+        confirmedOrderStatuses.has(orderStatus);
+
+      const localOrders = userData?.orders || [];
+      const refreshedOrderStatus = serverOrder.orderStatus || serverOrder.status;
+      const updatedOrders = localOrders.map((order: any) => {
+        if (String(order.orderId) !== orderId) return order;
+
+        return {
+          ...order,
+          ...(refreshedOrderStatus
+            ? { orderStatus: refreshedOrderStatus }
+            : {}),
+          ...(serverOrder.paymentStatus
+            ? { paymentStatus: serverOrder.paymentStatus }
+            : {}),
+          ...(serverOrder.wompiTransactionId
+            ? { wompiTransactionId: serverOrder.wompiTransactionId }
+            : {}),
+        };
+      });
+      updateUserData({ orders: updatedOrders });
+
+      if (!isConfirmed) {
+        setPaymentStatusMessage(
+          "El servidor aún muestra el pago pendiente. Puedes actualizar de nuevo en unos segundos."
+        );
+        return;
+      }
+
+      clearCart();
+      setPendingPayment(null);
+      setPaymentStatusMessage(null);
+
+      const visibleStatus = serverOrder.orderStatus || serverOrder.status;
+      Alert.alert(
+        "Pedido actualizado",
+        `El pago fue confirmado. Estado del pedido: ${visibleStatus}.`,
+        [
+          {
+            text: "Ver pedido",
+            onPress: () => navigation.replace("/orders"),
+          },
+        ]
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Error desconocido.";
+      setPaymentStatusMessage(
+        `No se pudo consultar el estado del pedido: ${message}`
+      );
+    } finally {
+      paymentCheckInProgress.current = false;
+      if (!silent) {
+        setIsCheckingPayment(false);
+      }
+    }
+  }, [
+    clearCart,
+    navigation,
+    pendingPayment?.orderId,
+    updateUserData,
+    userData?.email,
+    userData?.orders,
+  ]);
+
+  useEffect(() => {
+    if (!pendingPayment?.orderId) return;
+
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void checkPendingPayment(true);
+      }
+    });
+    const interval = setInterval(() => {
+      if (AppState.currentState === "active") {
+        void checkPendingPayment(true);
+      }
+    }, 10000);
+
+    return () => {
+      subscription.remove();
+      clearInterval(interval);
+    };
+  }, [checkPendingPayment, pendingPayment?.orderId]);
 
   useEffect(() => {
     const fetchAddresses = async () => {
@@ -65,6 +205,11 @@ const CheckoutScreen: React.FC = () => {
     
     try {
       setIsProcessing(true);
+
+      if (paymentMethod === 'card' && pendingPayment?.url) {
+        await Linking.openURL(pendingPayment.url);
+        return;
+      }
 
       // 📸 1. RECOLECTAR IMÁGENES BASE64 PARA S3
       const allImagesForS3: any[] = [];
@@ -121,45 +266,66 @@ const CheckoutScreen: React.FC = () => {
         images: allImagesForS3 
       };
 
-      const response = await orderService.createOrder(orderPayload);
-      
-      const newOrderLocal = {
-        orderId: response.orderId,
-        createdAt: new Date().toISOString(),
-        orderStatus: paymentMethod === 'card' ? "pendiente_pago" : "inicio",
-        orderData: orderPayload.orderData,
-        customerData: orderPayload.customerData
-      };
-        
-      const updatedOrders = userData?.orders ? [...userData.orders, newOrderLocal] : [newOrderLocal];
-      updateUserData({ orders: updatedOrders });
+      let orderId: string | undefined = pendingPayment?.orderId;
+      if (!orderId) {
+        const response = await orderService.createOrder(orderPayload);
+        const createdOrderId = response?.orderId;
+        if (
+          createdOrderId === undefined ||
+          createdOrderId === null ||
+          !String(createdOrderId).trim()
+        ) {
+          throw new Error("No se recibió el ID de la orden.");
+        }
+        orderId = String(createdOrderId);
+
+        const newOrderLocal = {
+          orderId,
+          createdAt: new Date().toISOString(),
+          orderStatus: paymentMethod === 'card' ? "pendiente_pago" : "inicio",
+          orderData: orderPayload.orderData,
+          customerData: orderPayload.customerData
+        };
+        const updatedOrders = userData?.orders
+          ? [...userData.orders, newOrderLocal]
+          : [newOrderLocal];
+        updateUserData({ orders: updatedOrders });
+
+        if (paymentMethod === 'card') {
+          setPendingPayment({ orderId });
+        }
+      }
 
       if (paymentMethod === 'card') {
         const wompiResponse = await fetch('https://mkc1x877vb.execute-api.us-east-2.amazonaws.com/orders-dev/pago-tarjeta', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            idOrden: userData?.email,
+            idOrden: orderId,
+            emailCliente: userData?.email,
             monto: total.toFixed(2),
             descripcion: `Orden Al Vuelo - ${groupedItems.map(r => r.name).join(', ')}`
           })
         });
 
+        if (!wompiResponse.ok) {
+          throw new Error(`No se pudo iniciar el pago (HTTP ${wompiResponse.status}).`);
+        }
+
         const wompiData = await wompiResponse.json();
-        if (wompiData.urlPago) {
-          await WebBrowser.openBrowserAsync(wompiData.urlPago);
-          Alert.alert(
-            "Verificando Pago", 
-            "Tu orden está registrada. Si el pago fue aprobado, la prepararemos en breve.",
-            [{ text: "Aceptar", onPress: () => { clearCart(); navigation.replace('/(drawer)'); } }]
-          );
-        } else {
+        if (typeof wompiData.urlPago !== 'string' || !wompiData.urlPago) {
           throw new Error("No se pudo conectar con la pasarela de pagos.");
         }
+
+        setPendingPayment({ orderId, url: wompiData.urlPago });
+        setPaymentStatusMessage(
+          "Al volver a Al Vuelo consultaremos el estado actualizado del pedido."
+        );
+        await Linking.openURL(wompiData.urlPago);
       } else {
         Alert.alert(
           "¡Pedido Exitoso! 🍔", 
-          `Tu orden ha sido registrada. ID: ${response.orderId || 'Generado'}`,
+          `Tu orden ha sido registrada. ID: ${orderId}`,
           [{ text: "Aceptar", onPress: () => { clearCart(); navigation.replace('/(drawer)'); } }]
         );
       }
@@ -297,6 +463,7 @@ const CheckoutScreen: React.FC = () => {
           <TouchableOpacity 
             style={[styles.paymentBtn, paymentMethod === 'cash' && styles.paymentBtnActive]}
             onPress={() => setPaymentMethod('cash')}
+            disabled={Boolean(pendingPayment)}
           >
             <Ionicons name="cash-outline" size={24} color={paymentMethod === 'cash' ? '#fff' : Colors.text} />
             <Text style={[styles.paymentBtnText, paymentMethod === 'cash' && { color: '#fff' }]}>Efectivo</Text>
@@ -305,6 +472,7 @@ const CheckoutScreen: React.FC = () => {
           <TouchableOpacity 
             style={[styles.paymentBtn, paymentMethod === 'card' && styles.paymentBtnActive]}
             onPress={() => setPaymentMethod('card')}
+            disabled={Boolean(pendingPayment)}
           >
             <Ionicons name="card-outline" size={24} color={paymentMethod === 'card' ? '#fff' : Colors.text} />
             <Text style={[styles.paymentBtnText, paymentMethod === 'card' && { color: '#fff' }]}>Tarjeta Segura</Text>
@@ -322,10 +490,37 @@ const CheckoutScreen: React.FC = () => {
             <ActivityIndicator color="#fff" />
           ) : (
             <Text style={styles.confirmButtonText}>
-              {paymentMethod === 'card' ? `Proceder al Pago: $${total.toFixed(2)}` : `Confirmar Pedido: $${total.toFixed(2)}`}
+              {pendingPayment?.url
+                ? 'Volver al pago'
+                : pendingPayment
+                  ? 'Reintentar pago'
+                  : paymentMethod === 'card'
+                    ? `Proceder al Pago: $${total.toFixed(2)}`
+                    : `Confirmar Pedido: $${total.toFixed(2)}`}
             </Text>
           )}
         </TouchableOpacity>
+        {pendingPayment && (
+          <>
+            <Text style={styles.pendingPaymentText}>
+              {paymentStatusMessage ||
+                "El pedido sigue pendiente de confirmación del servidor."}
+            </Text>
+            <TouchableOpacity
+              onPress={() => void checkPendingPayment()}
+              disabled={isCheckingPayment}
+              style={styles.checkPaymentButton}
+            >
+              {isCheckingPayment ? (
+                <ActivityIndicator size="small" color={Colors.primary} />
+              ) : (
+                <Text style={styles.checkPaymentText}>
+                  Actualizar estado del pedido
+                </Text>
+              )}
+            </TouchableOpacity>
+          </>
+        )}
       </View>
     </View>
   );
@@ -523,6 +718,21 @@ const styles = StyleSheet.create({
     marginHorizontal: 4,
   },
   confirmButtonText: { color: '#ffffff', fontSize: Sizes.font, fontWeight: 'bold', textAlign: 'center' },
+  pendingPaymentText: {
+    color: Colors.lightText,
+    fontSize: 12,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  checkPaymentButton: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  checkPaymentText: {
+    color: Colors.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
 });
 
 export default CheckoutScreen;

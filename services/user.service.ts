@@ -23,6 +23,8 @@ function extractRawOrdersArray(rawData: any): any[] {
   const payload =
     typeof rawData?.body === 'string'
       ? JSON.parse(rawData.body)
+      : rawData?.body && typeof rawData.body === 'object'
+        ? rawData.body
       : rawData?.data && typeof rawData.data === 'object'
         ? rawData.data
         : rawData;
@@ -140,20 +142,7 @@ export const UserService = {
       { method: 'GET' }
     );
 
-    const payload = typeof data?.body === 'string' ? JSON.parse(data.body) : data;
-    const rawList = Array.isArray(payload)
-      ? payload
-      : Array.isArray(payload?.orders)
-        ? payload.orders
-        : [];
-
-    return [...rawList]
-      .filter((item) => item && typeof item === 'object')
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt || b.orderData?.createdAt || 0).getTime() -
-          new Date(a.createdAt || a.orderData?.createdAt || 0).getTime()
-      );
+    return normalizeOrdersList(data);
   } catch (error: any) {
     throw new Error(
       error?.message || 'No se pudieron obtener las órdenes.'

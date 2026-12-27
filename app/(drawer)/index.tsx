@@ -25,9 +25,7 @@ import { useBanners } from '../../hooks/useBanner';
 
 
 const ZONES = [
-  'San Salvador Norte',
-  'Chalatenango Norte',
-  'San Salvador Centro',
+  'San Salvador Norte'
 ];
 
 const AppColors = {
@@ -68,7 +66,7 @@ const AppFooter: React.FC<AppFooterProps> = ({ primaryColor }) => (
       <Text style={styles.locationText}>San Salvador Norte</Text>
     </View>
     <Text style={styles.copyrightText}>
-      Hecho con ❤️ para Guazapa, Aguilares y El Paisnal
+      San Salvador Norte, El Salvador. © 2027
     </Text>
     <View style={styles.socialIcons}>
       <View style={styles.socialCircle}>

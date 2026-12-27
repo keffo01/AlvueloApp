@@ -96,7 +96,14 @@ const EstablishmentDetailScreen: React.FC = () => {
         ...p,
         id: p.productId || p.id || Math.random().toString(), 
         price: Number(p.price || 0), 
-        establishment: { id: id } 
+        establishment: {
+          ...p.establishment,
+          id: p.establishment?.id || id,
+          name: establishment.name,
+          deliveryCost: Number(
+            p.establishment?.deliveryCost ?? establishment.deliveryCost ?? 0
+          ),
+        },
       }))
       .filter((p: any) => {
         const availableFrom = p.availableFrom || p.available_from;
@@ -112,7 +119,13 @@ const EstablishmentDetailScreen: React.FC = () => {
         }
         return true;
       });
-  }, [establishment?.products, currentMinutes, id]);
+  }, [
+    establishment?.products,
+    establishment?.name,
+    establishment?.deliveryCost,
+    currentMinutes,
+    id,
+  ]);
 
   const reviews = MOCK_REVIEWS.filter(r => r.establishmentId === id);
 

@@ -117,10 +117,16 @@ const BannerSlider: React.FC<BannerSliderProps> = ({ banners }) => {
         presentationStyle="pageSheet"
       >
         <ProductDetailModal 
+          visible={isModalVisible}
           product={banners[currentIndex]?.productData} 
           onClose={handleCloseModal} 
           deliveryCost={banners[currentIndex]?.productData?.establishment?.deliveryCost}
           establishmentId={banners[currentIndex]?.productData?.establishment?.id}
+          establishmentName={
+            banners[currentIndex]?.productData?.establishment?.name ||
+            banners[currentIndex]?.productData?.establishmentName ||
+            banners[currentIndex]?.productData?.restaurantName
+          }
         />
       </Modal>
     </>

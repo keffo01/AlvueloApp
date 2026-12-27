@@ -60,7 +60,10 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, establishmentId, del
           product={product}
           onClose={handleCloseModal}
           deliveryCost={deliveryCost}
-          establishmentId={establishmentId} visible={false}        />
+          establishmentId={establishmentId}
+          establishmentName={product?.establishment?.name}
+          visible={false}
+        />
       </Modal>
    </>
   );

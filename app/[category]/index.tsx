@@ -200,6 +200,15 @@ const EstablishmentListScreen: React.FC = () => {
          <ProductDetailModal
           visible={isComboModalVisible}
           product={selectedCombo}
+          establishmentId={
+            selectedCombo.establishment?.id ||
+            selectedCombo.establishmentId
+          }
+          establishmentName={
+            selectedCombo.establishment?.name ||
+            selectedCombo.establishmentName ||
+            selectedCombo.restaurantName
+          }
           onClose={() => {
             setIsComboModalVisible(false);
             setSelectedCombo(null);

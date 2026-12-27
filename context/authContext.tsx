@@ -11,6 +11,7 @@ export interface UserData {
   phoneNumber?: string;
   photoProfile?: string;
   addresses?: any[];
+  orders?: any[];
 }
 
 interface DecodedJwt {
