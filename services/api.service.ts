@@ -1,7 +1,5 @@
 // services/apiConfig.ts
-const DEV = 'https://jfzj8yx48i.execute-api.us-east-2.amazonaws.com/Dev';
-const dev_profile = 'https://euh4k782bh.execute-api.us-east-2.amazonaws.com/dev-profile';
-const dev_orders = 'https://mkc1x877vb.execute-api.us-east-2.amazonaws.com/orders-dev';
+import { API_ENDPOINTS_ACTIVE } from '../constants/apiEndpoints';
 
 // Proveedor dinámico del token (inyectado desde authContext o almacenamiento)
 let getAuthToken: (() => string | null | Promise<string | null>) | null = null;
@@ -65,15 +63,15 @@ async function executeRequest(
 
 // Endpoints de autenticación (login, register, etc. no requieren token previo)
 export const authRequest = async (endpoint: string, options: RequestInit = {}) => {
-  return executeRequest(DEV, endpoint, options, false);
+  return executeRequest(API_ENDPOINTS_ACTIVE.auth, endpoint, options, false);
 };
 
 // Endpoints protegidos de perfil, foto y datos personales
 export const profileRequest = async (endpoint: string, options: RequestInit = {}) => {
-  return executeRequest(dev_profile, endpoint, options, true);
+  return executeRequest(API_ENDPOINTS_ACTIVE.profile, endpoint, options, true);
 };
 
 // Endpoints protegidos de órdenes (crear orden, historial de órdenes, etc.)
 export const orderRequest = async (endpoint: string, options: RequestInit = {}) => {
-  return executeRequest(dev_orders, endpoint, options, true);
+  return executeRequest(API_ENDPOINTS_ACTIVE.orders, endpoint, options, true);
 };

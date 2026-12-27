@@ -1,4 +1,5 @@
 import { useAuth } from '@/context/authContext';
+import { API_ENDPOINTS_DEV } from '@/constants/apiEndpoints';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
@@ -8,8 +9,6 @@ WebBrowser.maybeCompleteAuthSession();
 
 const GOOGLE_ANDROID_CLIENT_ID = '1078282422673-c3nsfarsog4f19u6ajk09rjfkokjbnrl.apps.googleusercontent.com';
 const GOOGLE_WEB_CLIENT_ID = '1078282422673-d5dqhf0gc9f7k05vcbmq2oghk7vpsm7t.apps.googleusercontent.com';
-
-const AWS_API_ENDPOINT = 'https://ax5tvoeyb0.execute-api.us-east-2.amazonaws.com/dev';
 
 export const useGoogleAuth = () => {
     const [isAuthenticating, setIsAuthenticating] = useState(false);
@@ -39,7 +38,7 @@ export const useGoogleAuth = () => {
             setIsAuthenticating(true);
 
             // 1. Enviamos el token a TU BACKEND en AWS
-            const backendResponse = await fetch(AWS_API_ENDPOINT, {
+            const backendResponse = await fetch(API_ENDPOINTS_DEV.googleAuth, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ googleAccessToken: googleToken }),
@@ -66,6 +65,11 @@ export const useGoogleAuth = () => {
     };
 
     const signInWithGoogle = () => {
+        if (process.env.EXPO_PUBLIC_API_ENV === 'production') {
+            Alert.alert('No disponible', 'El inicio con Google no está configurado para producción.');
+            return;
+        }
+
         setIsAuthenticating(true);
         promptAsync();
     };

@@ -1,7 +1,5 @@
 import { Establishment } from '@/models/commons.model';
-
-// URL de tu API Gateway en AWS (Reemplázala con la tuya)
-const API_URL = 'https://js9mwdkefi.execute-api.us-east-2.amazonaws.com/dev-quickOptions/catalog';
+import { API_ENDPOINTS_ACTIVE } from '@/constants/apiEndpoints';
 
 export const fetchEstablishmentsByCategory = async (
   category: string,
@@ -14,7 +12,7 @@ export const fetchEstablishmentsByCategory = async (
       lastEvaluatedKey
     };
 
- const response = await fetch(API_URL, {
+ const response = await fetch(API_ENDPOINTS_ACTIVE.quickOptionsCatalog, {
     method: 'POST',
     headers: {
         'Content-Type': 'application/json',

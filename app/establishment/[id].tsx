@@ -23,11 +23,10 @@ import { SceneMap, TabBar, TabView } from 'react-native-tab-view';
 import colors from '../../constants/colors';
 import { MOCK_REVIEWS } from '../../constants/mockData';
 import Sizes from '../../constants/Sizes';
+import { API_ENDPOINTS_ACTIVE } from '../../constants/apiEndpoints';
 
 const { width, height } = Dimensions.get('window');
 const initialLayout = { width };
-
-const API_URL = 'https://8bnz9a5r1j.execute-api.us-east-2.amazonaws.com/dev-establisment/establisment'; 
 
 const useEstablishmentData = (id: string) => {
   const [establishment, setEstablishment] = useState<any>(null);
@@ -38,7 +37,7 @@ const useEstablishmentData = (id: string) => {
     if (!id) return;
     
     setLoading(true);
-    fetch(`${API_URL}/${id}`)
+    fetch(`${API_ENDPOINTS_ACTIVE.establishments}/${id}`)
       .then(res => {
         if (!res.ok) throw new Error('No encontrado');
         return res.json();

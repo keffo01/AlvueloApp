@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
+import { API_ENDPOINTS_ACTIVE } from '@/constants/apiEndpoints';
 
 // Variables globales para la caché en memoria
 let cachedBanners: any[] | null = null;
 let lastFetchTime: number | null = null;
 const CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutos
-
-const API_URL = 'https://2374i4xhvj.execute-api.us-east-2.amazonaws.com/dev-home/banners'; // Reemplaza con tu URL real
 
 export const useBanners = () => {
   const [banners, setBanners] = useState<any[]>(cachedBanners || []);
@@ -24,7 +23,7 @@ export const useBanners = () => {
 
       try {
         setLoading(true);
-        const response = await fetch(API_URL);
+        const response = await fetch(API_ENDPOINTS_ACTIVE.banners);
         
         if (!response.ok) throw new Error('Error en la red al obtener banners');
         

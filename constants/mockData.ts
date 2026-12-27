@@ -17,7 +17,7 @@ export const MOCK_BANNERS: Banner[] = [
       options : { 
     Complemento1: ["Clasica", "Pollo", "Vegetariana"],
     Complemento2: ["Clasica", "Pollo", "Vegetariana"],
-    extras :[{id: 'extra1', name: 'Papas normales', unitPrice: '0'}, {id: 'extra2', name: '2 bebidas 12 oz', unitPrice: '0'},{id: 'extra3', name: '2 pie de manzana', unitPrice: '0' }]
+    extras :[{id: 'extra1', name: 'Papas normales', price: 0}, {id: 'extra2', name: '2 bebidas 12 oz', price: 0},{id: 'extra3', name: '2 pie de manzana', price: 0 }]
 },
       establishment : {
         id: 'e2',
@@ -184,7 +184,7 @@ export const MOCK_PRODUCTS: Product[] = [
     options : { 
     Complemento1: ["Arroz", "Casamiento"],
     Complemento2: ["Ensalada Fresca", "Ensalada de Coditos"],
-    extras :[{id: 'extra1', name: 'tortillas de maiz', unitPrice: '0'}, {id: 'extra2', name: 'porcion de arroz', unitPrice: '0'},{id: 'extra3', name: 'porcion de casamiento', unitPrice: '0' }]
+    extras :[{id: 'extra1', name: 'tortillas de maiz', price: 0}, {id: 'extra2', name: 'porcion de arroz', price: 0},{id: 'extra3', name: 'porcion de casamiento', price: 0 }]
 }
   },
   {
@@ -218,7 +218,7 @@ export const MOCK_PRODUCTS: Product[] = [
   options : { 
     Complemento1: ["Arroz", "Casamiento"],
     Complemento2: ["Ensalada Fresca", "Ensalada de Coditos"],
-    extras :[{id: 'extra1', name: 'tortillas de maiz', unitPrice: '0'}, {id: 'extra2', name: 'porcion de arroz', unitPrice: '0'},{id: 'extra3', name: 'porcion de casamiento', unitPrice: '0' }]
+    extras :[{id: 'extra1', name: 'tortillas de maiz', price: 0}, {id: 'extra2', name: 'porcion de arroz', price: 0},{id: 'extra3', name: 'porcion de casamiento', price: 0 }]
 }  },
   {
     productId: 'p5',
@@ -235,7 +235,7 @@ export const MOCK_PRODUCTS: Product[] = [
     options : { 
     Complemento1: ["Arroz", "Casamiento"],
     Complemento2: ["Ensalada Fresca", "Ensalada de Coditos"],
-    extras :[{id: 'extra1', name: 'tortillas de maiz', unitPrice: '0'}, {id: 'extra2', name: 'porcion de arroz', unitPrice: '0'},{id: 'extra3', name: 'porcion de casamiento', unitPrice: '0' }]
+    extras :[{id: 'extra1', name: 'tortillas de maiz', price: 0}, {id: 'extra2', name: 'porcion de arroz', price: 0},{id: 'extra3', name: 'porcion de casamiento', price: 0 }]
 }
   },
   {
@@ -253,7 +253,7 @@ export const MOCK_PRODUCTS: Product[] = [
    options : { 
     Complemento1: ["Arroz", "Casamiento"],
     Complemento2: ["Ensalada Fresca", "Ensalada de Coditos"],
-    extras :[{id: 'extra1', name: 'tortillas de maiz', unitPrice: '0'}, {id: 'extra2', name: 'porcion de arroz', unitPrice: '0'},{id: 'extra3', name: 'porcion de casamiento', unitPrice: '0' }]
+    extras :[{id: 'extra1', name: 'tortillas de maiz', price: 0}, {id: 'extra2', name: 'porcion de arroz', price: 0},{id: 'extra3', name: 'porcion de casamiento', price: 0 }]
 }
   },
   // ... (Añade más productos para otros establecimientos si deseas probar el filtro)

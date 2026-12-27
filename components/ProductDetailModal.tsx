@@ -2,7 +2,7 @@
 // ✍️ Actualizado por @keffoAlvuelo - Estructura de scroll interna optimizada para evitar cortes en complementos y footer
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ImageBackground,
   ScrollView,
@@ -15,6 +15,55 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Colors from '../constants/colors';
 import Sizes from '../constants/Sizes';
 import { useCart } from '../context/CartContext';
+import { ExtraOption } from '../models/commons.model';
+
+const getOptionLabel = (option: unknown): string => {
+  if (typeof option === 'string') return option;
+  if (typeof option !== 'object' || option === null) return '';
+  if ('name' in option && typeof option.name === 'string') return option.name;
+  if ('S' in option && typeof option.S === 'string') return option.S;
+  return '';
+};
+
+const getExtraOptions = (options: unknown, productId: string): ExtraOption[] => {
+  if (typeof options !== 'object' || options === null) return [];
+
+  const rawExtras = Object.entries(options).find(
+    ([groupName]) => groupName.toLowerCase() === 'extras'
+  )?.[1];
+  if (!Array.isArray(rawExtras)) return [];
+
+  return rawExtras.flatMap((rawExtra, index): ExtraOption[] => {
+    if (typeof rawExtra !== 'object' || rawExtra === null) {
+      console.warn(`Se omitió un extra inválido del producto ${productId}.`);
+      return [];
+    }
+
+    const name = getOptionLabel(rawExtra).trim();
+    const rawId = 'id' in rawExtra ? rawExtra.id : undefined;
+    const id =
+      typeof rawId === 'string' || typeof rawId === 'number'
+        ? String(rawId)
+        : `${productId}-extra-${index}`;
+    const rawPrice =
+      'price' in rawExtra
+        ? rawExtra.price
+        : 'unitPrice' in rawExtra
+          ? rawExtra.unitPrice
+          : undefined;
+    const price =
+      typeof rawPrice === 'number' || typeof rawPrice === 'string'
+        ? Number(rawPrice)
+        : Number.NaN;
+
+    if (!name || !Number.isFinite(price) || price < 0) {
+      console.warn(`Se omitió un extra con nombre o precio inválido del producto ${productId}.`);
+      return [];
+    }
+
+    return [{ id, name, price }];
+  });
+};
 
 interface ProductDetailModalProps {
   visible: boolean;
@@ -34,32 +83,66 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 }) => {
   const { cart, addItemToCart, incrementQuantity, decrementQuantity } = useCart();
   const [selectedOptions, setSelectedOptions] = useState<{[key: string]: string}>({});
-  
+  const [selectedExtras, setSelectedExtras] = useState<ExtraOption[]>([]);
   const insets = useSafeAreaInsets();
+  const extras = useMemo(
+    () => getExtraOptions(product?.options, product?.productId || 'producto'),
+    [product?.options, product?.productId]
+  );
 
   useEffect(() => {
-    const initialSelections: {[key: string]: string} = {}; 
-    if (product.options) {
-      Object.keys(product.options).forEach(groupKey => {
-        const optionsList = product.options[groupKey];
+    const initialSelections: {[key: string]: string} = {};
+    const productOptions = product?.options;
+    if (productOptions && typeof productOptions === 'object') {
+      Object.entries(productOptions).forEach(([groupKey, optionsList]) => {
+        if (groupKey.toLowerCase() === 'extras') return;
         if (Array.isArray(optionsList) && optionsList.length > 0) {
-          const firstOpt = optionsList[0];
-          const optText = typeof firstOpt === 'string' ? firstOpt : (firstOpt?.S || JSON.stringify(firstOpt));
-          initialSelections[groupKey] = optText;
+          const firstOptionLabel = getOptionLabel(optionsList[0]);
+          if (firstOptionLabel) {
+            initialSelections[groupKey] = firstOptionLabel;
+          }
         }
       });
-      setSelectedOptions(initialSelections);
     }
-  }, [product.options]);
+    setSelectedOptions(initialSelections);
+    setSelectedExtras([]);
+  }, [product?.options]);
 
-  const cartItem = cart.find(item => item.productId === product.productId);
+  const selectedExtrasInCatalogOrder = extras.filter(extra =>
+    selectedExtras.some(selectedExtra => selectedExtra.id === extra.id)
+  );
+  const selectedOptionsForCart = {
+    ...selectedOptions,
+    ...(selectedExtrasInCatalogOrder.length > 0
+      ? { extras: selectedExtrasInCatalogOrder }
+      : {}),
+  };
+  const cartItem = cart.find(
+    item =>
+      item.productId === product.productId &&
+      JSON.stringify(item.optionsSelected) === JSON.stringify(selectedOptionsForCart)
+  );
   const quantity = cartItem?.quantity || 0;
+  const basePrice = Number(product.price || 0);
+  const extrasTotal = selectedExtrasInCatalogOrder.reduce(
+    (sum, extra) => sum + extra.price,
+    0
+  );
+  const unitPrice = Number((basePrice + extrasTotal).toFixed(2));
 
   const handleOptionChange = (group: string, value: string) => {
     setSelectedOptions(prev => ({
       ...prev,
       [group]: value,
     }));
+  };
+
+  const handleExtraToggle = (extra: ExtraOption) => {
+    setSelectedExtras(currentExtras =>
+      currentExtras.some(selectedExtra => selectedExtra.id === extra.id)
+        ? currentExtras.filter(selectedExtra => selectedExtra.id !== extra.id)
+        : [...currentExtras, extra]
+    );
   };
 
   const handleAddToCart = () => {
@@ -76,9 +159,11 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
     addItemToCart({ 
         ...product, 
         productId: product.productId, 
+        price: unitPrice,
+        basePrice,
         establishmentId: finalEstablishmentId,
         totalDeliveryCost: finalDeliveryCost,
-        optionsSelected: selectedOptions,
+        optionsSelected: selectedOptionsForCart,
         establishment: {
           id: finalEstablishmentId,
           name: finalEstablishmentName,
@@ -88,10 +173,10 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   };
 
   const handleIncrement = () => {
-    if (quantity === 0) {
+    if (!cartItem) {
       handleAddToCart();
     } else {
-      incrementQuantity(product.productId);
+      incrementQuantity(cartItem.id);
     }
   };
 
@@ -117,7 +202,11 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
         <View style={styles.detailsContainer}>
           <Text style={styles.name}>{product.name}</Text>
-          <Text style={styles.price}>${Number(product.price || 0).toFixed(2)}</Text>
+          <Text style={styles.price}>
+            {selectedExtrasInCatalogOrder.length > 0
+              ? `Base: $${basePrice.toFixed(2)} · Total con extras: $${unitPrice.toFixed(2)}`
+              : `$${basePrice.toFixed(2)}`}
+          </Text>
           <Text style={styles.description}>
             {product.description || "Descripción detallada del producto."}
           </Text>
@@ -125,42 +214,77 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
           {/* SECCIÓN DE OPCIONES Y COMPLEMENTOS */}
           <Text style={styles.optionsTitle}>Opciones y Complementos</Text>
           <View style={styles.optionsContainer}> 
-            {Object.keys(product.options || {}).map(groupKey => {
-              const optionsRaw = product.options![groupKey];
-              const optionsArray = Array.isArray(optionsRaw) ? optionsRaw : [];
+            {Object.entries(product.options || {})
+              .filter(([groupKey]) => groupKey.toLowerCase() !== 'extras')
+              .map(([groupKey, optionsRaw]) => {
+                const optionsArray = Array.isArray(optionsRaw) ? optionsRaw : [];
 
-              if (optionsArray.length === 0) return null;
+                if (optionsArray.length === 0) return null;
 
-              return (
-                <View key={groupKey} style={styles.optionGroup}>
-                  <Text style={styles.radioGroupLabel}>{groupKey}:</Text>
-                  <View style={styles.radioGroupContainer}>
-                    {optionsArray.map((opt: any) => {
-                      const optionText = typeof opt === 'string' ? opt : (opt?.S || JSON.stringify(opt));
-                      const isSelected = selectedOptions[groupKey] === optionText;
-                      
-                      return (
-                        <TouchableOpacity 
-                          key={optionText} 
-                          style={styles.radioOption}
-                          onPress={() => handleOptionChange(groupKey, optionText)}
-                          activeOpacity={0.7}
-                        >
-                          <Ionicons 
-                            name={isSelected ? "radio-button-on" : "radio-button-off"} 
-                            size={22} 
-                            color={isSelected ? Colors.primary : Colors.lightText} 
-                          />
-                          <Text style={[styles.radioText, isSelected && styles.radioTextSelected]}>
-                            {optionText}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
+                return (
+                  <View key={groupKey} style={styles.optionGroup}>
+                    <Text style={styles.radioGroupLabel}>{groupKey}:</Text>
+                    <View style={styles.radioGroupContainer}>
+                      {optionsArray.map((option: unknown, index: number) => {
+                        const optionText = getOptionLabel(option);
+                        if (!optionText) return null;
+                        const isSelected = selectedOptions[groupKey] === optionText;
+
+                        return (
+                          <TouchableOpacity
+                            key={`${groupKey}-${index}-${optionText}`}
+                            style={styles.radioOption}
+                            onPress={() => handleOptionChange(groupKey, optionText)}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons
+                              name={isSelected ? "radio-button-on" : "radio-button-off"}
+                              size={22}
+                              color={isSelected ? Colors.primary : Colors.lightText}
+                            />
+                            <Text style={[styles.radioText, isSelected && styles.radioTextSelected]}>
+                              {optionText}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
                   </View>
+                );
+              })}
+            {extras.length > 0 && (
+              <View style={styles.optionGroup}>
+                <Text style={styles.radioGroupLabel}>Extras:</Text>
+                <View style={styles.radioGroupContainer}>
+                  {extras.map(extra => {
+                    const isSelected = selectedExtras.some(
+                      selectedExtra => selectedExtra.id === extra.id
+                    );
+
+                    return (
+                      <TouchableOpacity
+                        key={extra.id}
+                        style={styles.radioOption}
+                        onPress={() => handleExtraToggle(extra)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons
+                          name={isSelected ? 'checkbox' : 'square-outline'}
+                          size={22}
+                          color={isSelected ? Colors.primary : Colors.lightText}
+                        />
+                        <Text style={[styles.radioText, styles.extraName]}>
+                          {extra.name}
+                        </Text>
+                        <Text style={styles.extraPrice}>
+                          +${extra.price.toFixed(2)}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
                 </View>
-              );
-            })}
+              </View>
+            )}
           </View>
         </View>
       </ScrollView>
@@ -173,7 +297,9 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         <View style={styles.priceAndQuantityContainer}>
           <View style={styles.quantityControl}>
             <TouchableOpacity 
-              onPress={() => decrementQuantity(product.productId)}
+              onPress={() => {
+                if (cartItem) decrementQuantity(cartItem.id);
+              }}
               style={styles.quantityButton}
               disabled={quantity === 0}
             >
@@ -190,7 +316,7 @@ const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
         <TouchableOpacity style={styles.addButton} onPress={handleAddToCart}>
           <Text style={styles.addButtonText}>
-            {quantity > 0 ? `Actualizar / Añadir más` : `Añadir al Carrito`} (${Number(product.price || 0).toFixed(2)})
+            {quantity > 0 ? `Actualizar / Añadir más` : `Añadir al Carrito`} (${unitPrice.toFixed(2)})
           </Text>
         </TouchableOpacity>
       </View>
@@ -286,6 +412,15 @@ const styles = StyleSheet.create({
     fontSize: 15, 
     color: Colors.text, 
     marginLeft: 12 
+  },
+  extraName: {
+    flex: 1,
+  },
+  extraPrice: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.primary,
+    marginLeft: 8,
   },
   radioTextSelected: { 
     fontWeight: '600', 

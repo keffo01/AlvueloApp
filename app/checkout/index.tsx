@@ -20,10 +20,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { orderService } from '@/services/order.service';
 import { UserService } from '@/services/user.service';
+import { API_ENDPOINTS_ACTIVE } from '@/constants/apiEndpoints';
 import Colors from '../../constants/colors';
 import Sizes from '../../constants/Sizes';
 import { useAuth } from '../../context/authContext';
 import { useCart } from '../../context/CartContext';
+import { formatCartOptionValue } from '../../utils/cartOptions';
 
 const CheckoutScreen: React.FC = () => {
   const { cart, subtotal, totalDeliveryCost, clearCart, groupedItems } = useCart();
@@ -297,7 +299,7 @@ const CheckoutScreen: React.FC = () => {
       }
 
       if (paymentMethod === 'card') {
-        const wompiResponse = await fetch('https://mkc1x877vb.execute-api.us-east-2.amazonaws.com/orders-dev/pago-tarjeta', {
+        const wompiResponse = await fetch(API_ENDPOINTS_ACTIVE.cardPayment, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -386,7 +388,9 @@ const CheckoutScreen: React.FC = () => {
                   {!isCustomFavor && normalOptions.length > 0 && (
                     <View style={styles.optionsDetails}>
                       {normalOptions.map(([key, val]) => (
-                        <Text key={key} style={styles.optionText}>• {key}: {String(val)}</Text>
+                        <Text key={key} style={styles.optionText}>
+                          • {key.toLowerCase() === 'extras' ? 'Extras' : key}: {formatCartOptionValue(val)}
+                        </Text>
                       ))}
                     </View>
                   )}

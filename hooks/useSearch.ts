@@ -1,7 +1,6 @@
 // hooks/useSearch.ts
 import { useEffect, useState } from 'react';
-
-const API_URL = 'https://8wv88dklpe.execute-api.us-east-2.amazonaws.com/dev-search/search';
+import { API_ENDPOINTS_ACTIVE } from '@/constants/apiEndpoints';
 
 export const useSearch = (searchText: string) => {
   const [results, setResults] = useState<{ establishments: any[]; products: any[] }>({
@@ -15,7 +14,7 @@ export const useSearch = (searchText: string) => {
   useEffect(() => {
     let active = true;
 
-    fetch(API_URL)
+    fetch(API_ENDPOINTS_ACTIVE.search)
       .then((res) => res.json())
       .then((data) => {
         if (active) {
@@ -43,7 +42,7 @@ export const useSearch = (searchText: string) => {
     setLoading(true);
 
     const timeoutId = setTimeout(() => {
-      fetch(`${API_URL}?q=${encodeURIComponent(query)}`)
+      fetch(`${API_ENDPOINTS_ACTIVE.search}?q=${encodeURIComponent(query)}`)
         .then((res) => res.json())
         .then((data) => {
           if (!active) return;

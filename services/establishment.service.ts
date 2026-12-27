@@ -1,9 +1,9 @@
 import { Establishment } from '../models/commons.model';
+import { API_ENDPOINTS_ACTIVE } from '../constants/apiEndpoints';
 
-const ESTABLISHMENTS_API_URL = 'https://8bnz9a5r1j.execute-api.us-east-2.amazonaws.com/dev-establisment/establisment/list';
 export const fetchAllEstablishments = async (): Promise<Establishment[]> => {
   try {
-    const response = await fetch(ESTABLISHMENTS_API_URL, {
+    const response = await fetch(API_ENDPOINTS_ACTIVE.establishmentsList, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ limit: 10 }), 

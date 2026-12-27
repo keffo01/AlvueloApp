@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Modal, NativeSyntheticEvent, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Sizes from '../../constants/Sizes';
 import colors from '../../constants/colors';
+import { API_ENDPOINTS_ACTIVE } from '../../constants/apiEndpoints';
 
 // Modelos y Servicios
 import ProductDetailModal from '../../components/ProductDetailModal'; // 💡 Modal de opciones del producto/combo
@@ -34,7 +35,7 @@ const EstablishmentListScreen: React.FC = () => {
     try {
       if (categoryName === 'combos') {
         // 💡 Consumimos la API de Combos Activos y parseamos el body correctamente
-        const response = await fetch('https://jfzj8yx48i.execute-api.us-east-2.amazonaws.com/Dev/combos'); 
+        const response = await fetch(API_ENDPOINTS_ACTIVE.combos);
         const jsonResponse = await response.json();
        
         const combosData = typeof jsonResponse.body === 'string' 

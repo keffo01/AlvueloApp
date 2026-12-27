@@ -19,6 +19,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Colors from '../constants/colors';
 import Sizes from '../constants/Sizes';
 import { CartEstablishmentGroup, CartImage } from '../models/commons.model';
+import { formatCartOptionValue } from '../utils/cartOptions';
 
 const isCartImage = (value: unknown): value is CartImage =>
   typeof value === 'object' &&
@@ -191,9 +192,12 @@ const CartIcon: React.FC = () => {
                   </View>
                 ) : (
                   // DISEÑO PARA OPCIONES DE PRODUCTOS NORMALES
-                  Object.entries(options).map(([groupName, optionValue]) => {
-                    const displayGroup = String(groupName).trim();
-                    const displayValue = String(optionValue).trim();
+                  Object.entries(options)
+                    .filter(([groupName]) => groupName !== 'images' && groupName !== 'isCustomFavor')
+                    .map(([groupName, optionValue]) => {
+                    const displayGroup =
+                      groupName.toLowerCase() === 'extras' ? 'Extras' : String(groupName).trim();
+                    const displayValue = formatCartOptionValue(optionValue).trim();
                     if (!displayGroup || !displayValue) return null;
                     
                     return (

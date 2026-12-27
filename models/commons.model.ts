@@ -94,7 +94,7 @@ export interface CartImage {
   base64?: string;
 }
 
-export type CartOptionValue = string | string[] | CartImage[] | boolean | number;
+export type CartOptionValue = string | string[] | CartImage[] | ExtraOption[] | boolean | number;
 
 /**
  * Interfaz para un producto individual dentro del carrito
@@ -119,7 +119,7 @@ export interface CartItem {
 export interface ExtraOption {
     id: string;
     name: string;
-    unitPrice: string; // La usaremos como string, pero la convertiremos a number para cálculos
+    price: number;
 }
 
 // Define la estructura de UNA SOLA CONFIGURACIÓN
