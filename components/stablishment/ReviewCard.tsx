@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Colors from '../../constants/colors';
-import { Review } from '../../constants/mockData';
+import { Review } from '../../models/commons.model';
 import Sizes from '../../constants/Sizes';
 
 interface ReviewCardProps {

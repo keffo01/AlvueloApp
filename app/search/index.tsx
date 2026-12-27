@@ -2,7 +2,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   SafeAreaView,
   ScrollView,
@@ -18,6 +17,7 @@ import Sizes from '../../constants/Sizes';
 import { useSearch } from '../../hooks/useSearch';
 import SearchResultEstablishment from './SearchResultEstablishment';
 import SearchResultProductCard from './SearchResultProductCard';
+import SearchSkeleton from '@/components/search/SearchSkeleton';
 
 function resolveImageUrl(item: any, candidates: string[]): string {
   for (const key of candidates) {
@@ -248,11 +248,7 @@ const SearchScreen: React.FC = () => {
         keyboardShouldPersistTaps="handled"
       >
         {loading && hasQuery ? (
-          <ActivityIndicator
-            size="large"
-            color={Colors.primary}
-            style={{ marginTop: 40 }}
-          />
+          <SearchSkeleton />
         ) : !hasQuery ? (
           <View style={styles.recentContainer}>
             <Text style={styles.sectionTitleModern}>Búsquedas populares</Text>

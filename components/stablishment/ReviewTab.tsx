@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useMemo, useState } from 'react';
 import { Alert, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Colors from '../../constants/colors';
-import { Review } from '../../constants/mockData';
+import { Review } from '../../models/commons.model';
 import Sizes from '../../constants/Sizes';
 import AuthModal from '../AuthModal';
 import ReviewCard from './ReviewCard';

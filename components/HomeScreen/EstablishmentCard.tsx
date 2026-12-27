@@ -28,7 +28,7 @@ const EstablishmentCard: React.FC<EstablishmentCardProps> = ({ establishment }) 
         <Image source={{ uri: establishment.imageUri }} style={styles.image} />
         <View style={styles.ratingBadge}>
           <Ionicons name="star" size={10} color="#FFF" />
-          <Text style={styles.ratingText}>{establishment.rating.toFixed(1)}</Text>
+          <Text style={styles.ratingText}>{(establishment.rating ?? 0).toFixed(1)}</Text>
         </View>
       </View>
 
@@ -47,7 +47,7 @@ const EstablishmentCard: React.FC<EstablishmentCardProps> = ({ establishment }) 
             <View style={styles.separator} />
             
             <Ionicons name="heart" size={14} color={Colors.error} />
-            <Text style={styles.likesText}>{establishment.likes}</Text>
+            <Text style={styles.likesText}>{establishment.likes ?? 0}</Text>
           </View>
           
           {/* Badge de "Abierto" o "Envío Gratis" opcional */}

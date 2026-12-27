@@ -28,7 +28,7 @@ interface AuthContextType {
   isNewUser: boolean;
   isLoading: boolean;
   setToken: (token: string) => Promise<void>;
-  login: (token: string, isNew: boolean) => Promise<void>;
+  login: (token: string, isNew?: boolean) => Promise<void>;
   logout: () => Promise<void>;
   updateUserData: (newData: Partial<UserData>) => void;
   refreshProfile: () => Promise<void>;
@@ -167,11 +167,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   );
 
   const login = useCallback(
-    async (token: string, isNew: boolean) => {
+    async (token: string, isNew?: boolean) => {
       await SecureStore.setItemAsync('userToken', String(token));
       setUserToken(token);
       applyDecodedIdentity(token);
-      setIsNewUser(Boolean(isNew));
+      if (typeof isNew === 'boolean') {
+        setIsNewUser(isNew);
+      }
     },
     [applyDecodedIdentity]
   );

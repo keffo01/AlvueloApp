@@ -18,7 +18,13 @@ import { useRouter } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Colors from '../constants/colors';
 import Sizes from '../constants/Sizes';
-import { CartEstablishmentGroup } from '../models/commons.model';
+import { CartEstablishmentGroup, CartImage } from '../models/commons.model';
+
+const isCartImage = (value: unknown): value is CartImage =>
+  typeof value === 'object' &&
+  value !== null &&
+  'uri' in value &&
+  typeof value.uri === 'string';
 
 const CartIcon: React.FC = () => {
   const [expandedItems, setExpandedItems] = useState<string[]>([]);
@@ -63,7 +69,7 @@ const CartIcon: React.FC = () => {
         const isExpanded = expandedItems.includes(item.id);
         const options = item.optionsSelected || {};
         const isCustomFavor = Boolean(options.isCustomFavor);
-        const attachedImages = Array.isArray(options.images) ? options.images : [];
+        const attachedImages: unknown[] = Array.isArray(options.images) ? options.images : [];
 
         // 💡 Blindaje estricto: Extraemos únicamente el string `uri` (evita pasar el objeto completo al componente Image)
         let primaryImageUri = null;
@@ -73,7 +79,7 @@ const CartIcon: React.FC = () => {
           const firstImg = attachedImages[0];
           if (typeof firstImg === 'string') {
             primaryImageUri = firstImg;
-          } else if (firstImg && typeof firstImg.uri === 'string') {
+          } else if (isCartImage(firstImg)) {
             primaryImageUri = firstImg.uri;
           }
         }
@@ -144,7 +150,7 @@ const CartIcon: React.FC = () => {
                 {isCustomFavor ? (
                   // DISEÑO PARA MANDADITOS / FAVORES
                   <View style={styles.customFavorDetails}>
-                    {options.pickupLocation ? (
+                    {typeof options.pickupLocation === 'string' && options.pickupLocation ? (
                       <View style={styles.detailRow}>
                         <Ionicons name="location-outline" size={14} color={Colors.primary} style={styles.detailIcon} />
                         <Text style={styles.detailLabel}>Recolectar en: </Text>
@@ -165,8 +171,12 @@ const CartIcon: React.FC = () => {
                       <View style={styles.imagesPreviewContainer}>
                         <Text style={styles.imagesPreviewTitle}>Fotos de referencia:</Text>
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.thumbnailsScroll}>
-                          {attachedImages.map((img: any, idx: number) => {
-                            const thumbUri = typeof img === 'string' ? img : img?.uri;
+                          {attachedImages.map((img, idx) => {
+                            const thumbUri = typeof img === 'string'
+                              ? img
+                              : isCartImage(img)
+                                ? img.uri
+                                : null;
                             if (!thumbUri) return null;
 
                             return (

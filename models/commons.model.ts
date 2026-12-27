@@ -88,6 +88,14 @@ export interface EstablishmentReference {
   deliveryCost: number; // Añadimos costo de envío para el cálculo
 }
 
+export interface CartImage {
+  uri: string;
+  fileName?: string;
+  base64?: string;
+}
+
+export type CartOptionValue = string | string[] | CartImage[] | boolean | number;
+
 /**
  * Interfaz para un producto individual dentro del carrito
  */
@@ -103,7 +111,7 @@ export interface CartItem {
   // Precio base del producto (sin extras)
   basePrice: number; 
   // Opciones seleccionadas por el usuario (ej: { Complemento1: 'Arroz', extras: ['tortillas de maiz'] })
-  optionsSelected: { [key: string]: string | string[] };
+  optionsSelected: { [key: string]: CartOptionValue };
 
   imageUri?: string; // Imagen del producto para mostrar en el carrito
 }

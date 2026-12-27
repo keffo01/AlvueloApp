@@ -49,7 +49,9 @@ export const useGoogleAuth = () => {
 
             if (backendResponse.ok && data.sessionToken) {
                 // 2. Guardamos el token de sesión generado por tu Lambda
-                await login(data.sessionToken); 
+                const isNewUser =
+                    typeof data.isNewUser === 'boolean' ? data.isNewUser : undefined;
+                await login(data.sessionToken, isNewUser);
                 console.log("Login exitoso en AWS y DynamoDB");
             } else {
                 Alert.alert('Error', data.message || 'Error en el servidor AWS');

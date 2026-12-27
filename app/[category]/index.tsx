@@ -8,6 +8,7 @@ import colors from '../../constants/colors';
 
 // Modelos y Servicios
 import ProductDetailModal from '../../components/ProductDetailModal'; // 💡 Modal de opciones del producto/combo
+import ComboSkeleton from '../../components/HomeScreen/ComboSkeleton';
 import { fetchEstablishmentsByCategory } from '../../services/quickOption.service';
 
 const EstablishmentListScreen: React.FC = () => {
@@ -173,18 +174,22 @@ const EstablishmentListScreen: React.FC = () => {
           }}
           onEndReachedThreshold={0.5}
           ListFooterComponent={
-            loading && hasMore ? (
+            loading && hasMore && dataList.length > 0 && categoryName !== 'combos' ? (
               <ActivityIndicator color={colors.primary} style={{ marginVertical: 20 }} />
             ) : null
           }
           ListEmptyComponent={
-            !loading ? (
+            loading && categoryName === 'combos' ? (
+              <ComboSkeleton />
+            ) : loading ? (
+              <ActivityIndicator color={colors.primary} style={{ marginTop: 40 }} />
+            ) : (
               <View style={styles.emptyContainer}>
                 <Text style={styles.emptyText}>
-                  No hay elementos disponibles en "{categoryName}".
+                  No hay elementos disponibles en &quot;{categoryName}&quot;.
                 </Text>
               </View>
-            ) : null
+            )
           }
         />
       </View>

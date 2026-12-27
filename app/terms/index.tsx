@@ -36,14 +36,14 @@ const TermsAndConditionsScreen = () => {
 
         <Text style={styles.sectionTitle}>DEFINICIONES</Text>
         <View style={styles.bulletList}>
-          <Text style={styles.paragraph}><Text style={styles.boldText}>"Aplicación":</Text> hace referencia a la aplicación “Al Vuelo” disponible para las tecnologías móviles.</Text>
-          <Text style={styles.paragraph}><Text style={styles.boldText}>"Bienes":</Text> son los bienes, productos o servicios que pueden llegar a ser ofrecidos por los Oferentes a través del Portal e integran el Pedido del Usuario. Los Bienes son suministrados por los Oferentes, siendo responsables de los mismos ante los Usuarios.</Text>
-          <Text style={styles.paragraph}><Text style={styles.boldText}>"Oferente":</Text> se refiere a agentes externos y/o terceros ajenos a Al Vuelo, que previamente han contratado con Al Vuelo sus servicios de intermediación...</Text>
-          <Text style={styles.paragraph}><Text style={styles.boldText}>"Pedido":</Text> hace referencia a la solicitud del Usuario a través del Portal de los Bienes de Oferentes.</Text>
-          <Text style={styles.paragraph}><Text style={styles.boldText}>"Nosotros", "Nuestro", y "Al Vuelo":</Text> siempre que se haga referencia a los vocablos, se está haciendo referencia directa a la sociedad SERVICIO DE ENTREGAS AL VUELO, con domicilio en la ciudad de Aguilares, departamento de San Salvador.</Text>
-          <Text style={styles.paragraph}><Text style={styles.boldText}>"Servicio":</Text> hace referencia al servicio de intermediación solicitado por el Usuario a través del Portal.</Text>
-          <Text style={styles.paragraph}><Text style={styles.boldText}>"Sitio Web":</Text> hace referencia al sitio web www.alvuelo.io.</Text>
-          <Text style={styles.paragraph}><Text style={styles.boldText}>"Usuario" y "Cliente":</Text> hace referencia a todas las personas físicas o jurídicas que accedan a nuestro Portal y realizan Pedidos sea a través del Sitio Web o de la Aplicación.</Text>
+          <Text style={styles.paragraph}><Text style={styles.boldText}>&quot;Aplicación&quot;:</Text> hace referencia a la aplicación “Al Vuelo” disponible para las tecnologías móviles.</Text>
+          <Text style={styles.paragraph}><Text style={styles.boldText}>&quot;Bienes&quot;:</Text> son los bienes, productos o servicios que pueden llegar a ser ofrecidos por los Oferentes a través del Portal e integran el Pedido del Usuario. Los Bienes son suministrados por los Oferentes, siendo responsables de los mismos ante los Usuarios.</Text>
+          <Text style={styles.paragraph}><Text style={styles.boldText}>&quot;Oferente&quot;:</Text> se refiere a agentes externos y/o terceros ajenos a Al Vuelo, que previamente han contratado con Al Vuelo sus servicios de intermediación...</Text>
+          <Text style={styles.paragraph}><Text style={styles.boldText}>&quot;Pedido&quot;:</Text> hace referencia a la solicitud del Usuario a través del Portal de los Bienes de Oferentes.</Text>
+          <Text style={styles.paragraph}><Text style={styles.boldText}>&quot;Nosotros&quot;, &quot;Nuestro&quot;, y &quot;Al Vuelo&quot;:</Text> siempre que se haga referencia a los vocablos, se está haciendo referencia directa a la sociedad SERVICIO DE ENTREGAS AL VUELO, con domicilio en la ciudad de Aguilares, departamento de San Salvador.</Text>
+          <Text style={styles.paragraph}><Text style={styles.boldText}>&quot;Servicio&quot;:</Text> hace referencia al servicio de intermediación solicitado por el Usuario a través del Portal.</Text>
+          <Text style={styles.paragraph}><Text style={styles.boldText}>&quot;Sitio Web&quot;:</Text> hace referencia al sitio web www.alvuelo.io.</Text>
+          <Text style={styles.paragraph}><Text style={styles.boldText}>&quot;Usuario&quot; y &quot;Cliente&quot;:</Text> hace referencia a todas las personas físicas o jurídicas que accedan a nuestro Portal y realizan Pedidos sea a través del Sitio Web o de la Aplicación.</Text>
           <Text style={styles.paragraph}><Text style={styles.boldText}>“Portal”:</Text> hace referencia a nuestro Sitio Web y/o Aplicación a través de las cuales, en calidad de intermediarios, facilitamos el contacto entre Oferentes, Usuarios y repartidores.</Text>
         </View>
         <Text style={styles.paragraph}>

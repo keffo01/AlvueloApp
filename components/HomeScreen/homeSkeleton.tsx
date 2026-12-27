@@ -1,39 +1,12 @@
-import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
-
-const SkeletonBlock: React.FC<{
-  style?: any;
-  pulseAnim: Animated.Value;
-}> = ({ style, pulseAnim }) => {
-  const opacity = pulseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.45, 0.9],
-  });
-
-  return <Animated.View style={[styles.block, { opacity }, style]} />;
-};
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import {
+  SkeletonBlock,
+  useSkeletonPulse,
+} from '../SkeletonPlaceholder';
 
 export const HomeSkeleton: React.FC = () => {
-  const pulseAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, {
-          toValue: 1,
-          duration: 750,
-          useNativeDriver: true,
-        }),
-        Animated.timing(pulseAnim, {
-          toValue: 0,
-          duration: 750,
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulseAnim]);
+  const pulseAnim = useSkeletonPulse();
 
   return (
     <View style={styles.container}>
@@ -47,7 +20,7 @@ export const HomeSkeleton: React.FC = () => {
         </View>
       </View>
 
-      {/* Categorías skeleton */}
+      {/* QuickOptions skeleton */}
       <View style={styles.section}>
         <SkeletonBlock style={styles.titleBar} pulseAnim={pulseAnim} />
         <View style={styles.categoriesGrid}>
@@ -91,10 +64,6 @@ const styles = StyleSheet.create({
   section: {
     paddingHorizontal: 16,
     marginBottom: 24,
-  },
-  block: {
-    backgroundColor: '#DCE6F2',
-    borderRadius: 14,
   },
   bannerBox: {
     width: '100%',
